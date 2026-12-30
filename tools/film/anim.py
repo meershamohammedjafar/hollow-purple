@@ -4,7 +4,7 @@ def key(t,*k):
     T=[q[0] for q in k]; i=int(np.clip(np.searchsorted(T,t)-1,0,len(k)-2)); u=sm(T[i],T[i+1],t); return np.array(k[i][1],float)*(1-u)+np.array(k[i+1][1],float)*u
 def hand(t,amp,seed=0): r=np.random.default_rng(seed); f=r.uniform(.6,2.6,(3,4)); p=r.uniform(0,6.28,(3,4)); return amp*(np.sin(t*f*2*np.pi*.7+p)/np.arange(1,5)).sum(1)
 FP=24; VI=(.36,.10,1.0)
-def claws(t,k,base=18): return {f'f{i}{j}': (base*(.6+.5*j)*k+2*np.sin(t*9+i),0,(i-1.5)*-7*(1-k*.4) if j==0 and i<4 else 0) for i in range(5) for j in range(3)}
+def claws(t,k,s=1,base=18): return {f'f{i}{j}': ((base*(.25+.35*j)*k-6,s*(24 if j==0 else 2),0) if i==4 else (base*(.6+.5*j)*k+2*np.sin(t*9+i),s*(i-1.5)*(-9 if s>0 else -5)*(1-k*.4) if j==0 else 0,0)) for i in range(5) for j in range(3)}
 class Shot:
     trench=None; fog=.021; ex=2.1; back=(2600,(0,30,9)); n=24; orb=False
     def setup(s): street(seed=3,trench=s.trench); s.curse=Curse(); s.curse.build(); moonlight(); s.bk=point(s.back[1],s.back[0],(.55,.70,1),2.5); s.mk(); return s
@@ -23,7 +23,7 @@ class Lunge(Shot):
         ik={'aR':(tgt,(-.9,.2,.6),reach,tuple(rn)),'aL':(mixv((3.2,y-1.5,3.0+bob),(4.1,y-3.4,1.1),sm(.6,1.1,t)),(1,.6,.5),(0,-.5,-1),(0,-1,.2))}
         for q,x,o in (('L',.95,0),('R',-.95,np.pi)): st=np.sin(ph+o); ik['l'+q]=((x*1.25,y+.2+run*st*2.1-(1-run)*(x*1.1),.62+max(0,np.cos(ph+o))*1.3*run),(x*.4,-1,.25),(0,-1,-.32),(0,-.3,1))
         rot={'pelvis':(26*d+6,0,0),'s1':(8*d,0,0),'chest':(14*d,0,-10*d),'neck':(-14*d,0,5*d),'head':(-30*d+5*np.sin(t*11)*(t>S1),0,8*d),'jaw':(10+30*sm(.5,.95,t)+3*np.sin(t*37)*(t>S1),0,0)}
-        cl=claws(t,key(t,(0,[1.0]),(.8,[.1]),(S1,[-.25]),(1.5,[.55]),(2.6,[.75]))[0]+.06*np.sin(t*33)*(t>S1)); rot.update({k+'R':v for k,v in cl.items()}); rot.update({k+'L':v for k,v in claws(t+3,.5).items()})
+        cl=claws(t,key(t,(0,[1.0]),(.8,[.1]),(S1,[-.25]),(1.5,[.55]),(2.6,[.75]))[0]+.06*np.sin(t*33)*(t>S1)); rot.update({k+'R':v for k,v in cl.items()}); rot.update({k+'L':v for k,v in claws(t+3,.5,-1).items()})
         s.curse.pose((0,y,-.55*d-.2+bob*.6),0,rot,.95,ik); m=hand(t,.012+.05*sm(.3,.9,t)*(1-sm(1.05,1.5,t))+.05*np.exp(-abs(t-S1)*9),2); camera(A(.98,-3.35,1.62)+m,A(-.35,14,4.9+.5*sm(.4,1.1,t))+m*2,24,.015); return []
 PA,PB=A(0,1.0,1.45),A(-.15,19.5,3.7)
 def orbat(p): return PA+(PB-PA)*p, 0.42+1.55*min(1,p*1.25)**.8

@@ -64,7 +64,7 @@ def fingers(s,x):
         b=P+A(dx*1.0,-.02+.05*abs(i-1.5),-.12); d=A(dx*.35,-.18,-1); d/=np.linalg.norm(d); q=[b]; 
         for j,f in enumerate((.42,.33,.36)): d=d+A(0,-.16*j,0); d/=np.linalg.norm(d); q.append(q[-1]+d*l*f)
         out.append(q)
-    b=P+A(-.42*x,-.25,.35); d=A(-.55*x,-.62,-.6); d/=np.linalg.norm(d); out.append([b,b+d*.5,b+d*.5+A(-.1*x,-.2,-.42),b+d*.5+A(-.12*x,-.35,-.85)])
+    b=P+A(.42*x,-.25,.35); d=A(.55*x,-.62,-.6); d/=np.linalg.norm(d); out.append([b,b+d*.5,b+d*.5+A(.1*x,-.2,-.42),b+d*.5+A(.12*x,-.35,-.85)])
     return out
 FG={s:fingers(s,x) for s,x in (('L',1),('R',-1))}
 
