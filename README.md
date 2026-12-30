@@ -44,6 +44,7 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 | File | Job |
 |---|---|
 | `js/hands.js` | Hand, body and iris tracking (MediaPipe), and the pose rules |
+| `js/cutout.js` | Separates you from chairs, sofas and the room in the final pose, on your device (LiteRT) |
 | `js/plate.js` | Turns each webcam frame into a mirrored cut-out with glowing irises |
 | `js/stage.js` | The live part: five stages, hand fire, orbs, relighting your room |
 | `js/hero.js` | Picks the sharpest frame of your final pose, cuts it out and gives it depth so it can be relit |
@@ -65,7 +66,7 @@ To preview any moment of the finale, open the browser console and run `hp.app.pa
 
 A fan-made, unofficial project. Limitless, Blue, Red, Hollow Purple, Infinity and the Six Eyes come from ***Jujutsu Kaisen* by Gege Akutami**. The visuals are original. The main audio clip was supplied by the project's author, and the sounds around it are an original mix built from freely licensed recordings.
 
-Rendered with [Blender](https://www.blender.org). Built with [three.js](https://threejs.org) (MIT) and [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Licence texts are in `vendor/licenses`.
+Rendered with [Blender](https://www.blender.org). Built with [three.js](https://threejs.org) (MIT), [MediaPipe](https://ai.google.dev/edge/mediapipe) and [LiteRT](https://ai.google.dev/edge/litert) (Apache 2.0). Licence texts are in `vendor/licenses`.
 
 The sound effects include recordings from "Oculus Audio Pack 01" by Oculus VR, LLC ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified, plus public-domain recordings. Full list in [`tools/raw/CREDITS.md`](tools/raw/CREDITS.md).
 

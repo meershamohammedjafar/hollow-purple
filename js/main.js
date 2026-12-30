@@ -68,7 +68,7 @@ $('go').onclick = async () => {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotFoundError' });
     const ms = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
     const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = ms; app.video = v; await v.play(); $('live').hidden = false;
-    if (!tracker.hand) await tracker.load(p => say(`Loading hand tracking, ${Math.round(p * 100)}%`));
+    if (!tracker.hand) await tracker.load(p => say(`Loading hand tracking, ${Math.round(p * 100)}%`)); hero.cutout.prime();
     plate.setVideo(v); stage.fit(v.videoWidth / v.videoHeight || 16 / 9); say(''); toStage(true);
   } catch (e) {
     console.warn(e); stopCam();
