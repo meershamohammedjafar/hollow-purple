@@ -52,6 +52,7 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 | `tools/film/` | The curse, the street and the shots as code: sculpted, animated and ray traced in Blender (`bpy`) |
 | `js/post.js` | Space-bending lens, shockwaves, speed lines, impact frames, bloom |
 | `js/audio.js` | Plays the soundtrack in sync and lets the live sounds follow your hands |
+| `js/shelf.js` | Remembers the audio clip you add, in your browser only |
 | `sounds/` | The finale's soundtrack and every live sound |
 | `tools/sounds.py` | Builds those from the real recordings in `tools/raw/` |
 | `js/palette.js` | Every colour and name of the technique |

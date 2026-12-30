@@ -17,9 +17,10 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 catch { $('fail').hidden = false; $('title').hidden = true; throw new Error('WebGL is unavailable'); }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(1);
 const sound = new Sound(), post = new Post(renderer), plate = new Plate(renderer), stage = new Stage(renderer, post, sound, plate), hero = new Hero(), cut = new Finale(renderer, post, sound, plate, hero), tracker = new Tracker();
-const app = { mode: 'title', cam: false, hold: false, quality: 1, video: null, t: 0, rec: null, clip: null };
+const app = { mode: 'title', cam: false, hold: false, quality: 1, video: null, t: 0, shot: 0, shots: 0, run: 0, rec: null, clip: null };
 
 function resize() {
+  if (app.rec) { app.late = true; return; } app.late = false;
   const w = innerWidth, h = innerHeight, H = Math.min(1080, h * Math.min(2, devicePixelRatio || 1)) * app.quality, W = Math.round(H * w / h), hh = Math.round(H);
   renderer.setSize(W, hh, false); post.setSize(W, hh); stage.resize(W, hh); cut.resize(W, hh);
 }
@@ -42,22 +43,23 @@ const STEPS = {
 let lastStep = -1;
 function hud() {
   const s = Math.min(stage.step, STEP.RELEASE), p = [stage.b, stage.r, stage.m, clamp(stage.h), stage.output - 1][s];
-  if (s !== lastStep) { lastStep = s; const [a, b, g] = STEPS[s]; if (app.cam) { $('do').textContent = a; $('how').textContent = b; $('pose').innerHTML = g(); } else { $('do').textContent = s === STEP.RELEASE ? 'Let go to fire' : s === 0 ? 'Press and hold anywhere' : 'Keep holding'; $('how').textContent = ['Blue draws space in.', 'Red pushes it out.', 'The two collapse into imaginary mass.', 'Steady.', 'Or keep holding for more power.'][s]; $('pose').innerHTML = ''; }
+  if (s !== lastStep) { lastStep = s; const [a, b, g] = STEPS[s]; if (app.cam) { $('do').textContent = a; $('how').textContent = b; $('pose').innerHTML = g(); } else { $('do').textContent = s === STEP.RELEASE ? 'Let go to fire' : s === 0 ? 'Press and hold anywhere, or hold the space bar' : 'Keep holding'; $('how').textContent = ['Blue draws space in.', 'Red pushes it out.', 'The two collapse into imaginary mass.', 'Steady.', 'Or keep holding for more power.'][s]; $('pose').innerHTML = ''; }
     $('hud').dataset.step = s; [...$('steps').children].forEach((li, i) => { li.className = i < Math.min(s, 3) ? 'done' : i === Math.min(s, 3) ? 'now' : ''; }); }
-  $('fill').style.transform = `scaleX(${clamp(p).toFixed(3)})`; $('out').textContent = s === STEP.RELEASE ? `Output ${Math.round(stage.output * 100)}%` : '';
+  $('fill').style.transform = `scaleX(${clamp(p).toFixed(3)})`; const out = s === STEP.RELEASE ? `Output ${Math.round(stage.output * 100)}%` : ''; if ($('out').textContent !== out) $('out').textContent = out;
   $('lost').hidden = !(app.cam && s < STEP.RELEASE && !tracker.slots.some(h => h.seen) && performance.now() - app.since > 3500);
 }
 
 function toStage(cam) {
-  cut.stop(); cut.prime(); hero.clear();   stopRec(true); sound.hush();  app.cam = cam; stage.reset(); lastStep = -1; app.mode = 'stage'; app.since = performance.now(); app.hold = false; plate.eyePower = 0; show('hud'); $('skip').hidden = false; if ($('rec').checked) startRec();
+  app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); cut.prime(); hero.clear();   stopRec(true); app.clip = null; $('save').hidden = true; $('saved').textContent = ''; sound.hush();  app.cam = cam; stage.reset(); lastStep = -1; app.mode = 'stage'; app.since = performance.now(); app.hold = false; plate.eyePower = 0; show('hud'); $('skip').hidden = false; if ($('rec').checked) startRec();
 }
 async function fire() {
+  const run = ++app.run; app.shots = app.cam ? 6 : 0;
   post.capture(); sound.hush(); cut.name = $('name').value.trim(); app.mode = 'hold'; show(null); $('skip').hidden = true;
-  if (!cut.ready) { $('wait').hidden = false; try { await cut.load(); } catch { $('wait').hidden = true; toTitle(); $('msg').textContent = 'The finale could not be loaded. Check your connection and try again.'; return; } $('wait').hidden = true; }
-  $('skip').hidden = false; app.mode = 'cut'; app.shots = app.cam ? 6 : 0; cut.start(stage.output);
+  if (!cut.ready) { $('wait').hidden = false; try { await cut.load(); } catch { if (run !== app.run) return; toTitle(); $('msg').textContent = 'The finale could not be loaded. Check your connection and try again.'; return; } if (run !== app.run) return; $('wait').hidden = true; }
+  $('skip').hidden = false; app.mode = 'cut'; cut.start(stage.output);
 }
 function toEnd() { app.mode = 'end'; show('end'); const r = app.rec; if (r) setTimeout(() => { if (app.rec === r) stopRec(); }, 2300); $('again').focus(); }
-function toTitle() { cut.stop(); stopCam(); stopRec(true); sound.hush(); app.mode = 'title'; show('title'); }
+function toTitle() { app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); stopCam(); stopRec(true); sound.hush(); app.mode = 'title'; show('title'); }
 function stopCam() { app.video?.srcObject?.getTracks().forEach(t => t.stop()); app.video = null; plate.setVideo(null); plate.hasMask = false; $('live').hidden = true; }
 
 $('go').onclick = async () => {
@@ -76,7 +78,7 @@ $('go').onclick = async () => {
 $('nocam').onclick = () => { sound.init(); $('msg').textContent = ''; toStage(false); };
 $('again').onclick = () => { app.video?.play(); toStage(app.cam); }; $('replay').onclick = () => { stopRec(); app.mode = 'cut'; show(null); cut.start(stage.output); }; $('quit').onclick = $('home').onclick = toTitle;
 $('skip').onclick = () => { if (app.mode === 'stage') { stage.output = 1; fire(); } else if (app.mode === 'cut') { cut.stop(); sound.hush(); toEnd(); stopRec(); } };
-$('mute').onclick = () => { const m = sound.on; sound.mute(m); $('mute').setAttribute('aria-pressed', m); $('mute').textContent = m ? 'Sound off' : 'Sound on'; };
+$('mute').onclick = e => { if (e.detail) $('mute').blur(); const m = sound.on; sound.mute(m); $('mute').textContent = m ? 'Sound off' : 'Sound on'; };
 const calm = v => { stage.calm = cut.calm = v; store.set('calm', v); };
 $('calm').checked = store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches); calm($('calm').checked); $('calm').onchange = e => calm(e.target.checked);
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
@@ -90,7 +92,7 @@ function startRec() {
   const s = canvas.captureStream(60); sound.tap?.stream.getAudioTracks().forEach(t => s.addTrack(t)); const parts = [], r = app.rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 14e6 });
   r.ondataavailable = e => e.data.size && parts.push(e.data); r.onstop = () => { if (!app.rec || app.rec === r) $('recdot').hidden = true; if (r.drop) return; app.clip = new Blob(parts, { type }); app.ext = type.includes('mp4') ? 'mp4' : 'webm'; $('save').hidden = false; }; r.start(1000); $('recdot').hidden = false;
 }
-function stopRec(drop) { if (app.rec && app.rec.state !== 'inactive') { app.rec.drop = drop; app.rec.stop(); } app.rec = null; }
+function stopRec(drop) { if (app.rec && app.rec.state !== 'inactive') { app.rec.drop = drop; app.rec.stop(); } app.rec = null; if (app.late) resize(); }
 $('save').onclick = () => {
   const filename = `hollow-purple.${app.ext}`, note = t => { $('saved').textContent = t; };
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(app.clip); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); note('Check your downloads.'); }
@@ -101,22 +103,22 @@ document.addEventListener('visibilitychange', () => sound.pause(document.hidden)
 let last = performance.now(), slow = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (app.paused) { last = now; return; } const raw = (now - last) / 1000; last = now; step(Math.min(app.mode === 'cut' ? .25 : .1, raw), now);
-  if (raw < .25) { slow += raw; if (++frames === 90) { const ms = slow / 90 * 1000; if (ms > 27 && app.quality > .5) { app.quality = Math.max(.5, app.quality * .82); resize(); } slow = frames = 0; } }
+  if (raw < .25) { slow += raw; if (++frames === 90) { const ms = slow / 90 * 1000; if (ms > 27 && app.quality > .5 && !app.rec) { app.quality = Math.max(.5, app.quality * .82); resize(); } slow = frames = 0; } }
 }
 function step(dt, now) {
   app.t += dt; const live = app.cam && app.video && app.mode === 'stage';
   if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && now - (app.shot || 0) > 90) { app.shot = now; hero.shoot(app.video, tracker); } }
-  if (app.shots > 0 && app.mode === 'cut' && now - app.shot > 33) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker); app.video.pause(); } }
+  if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold') && now - app.shot > 33) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker); app.video.pause(); } }
   if (app.mode === 'title') { if (cut.poster) cut.title(dt); }
   else if (app.mode === 'stage') {
     const sd = Math.min(dt, .05); let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);
-    if (app.cam) stage.draw(sd, tracker.slots); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
+    if (app.cam) stage.draw(sd, tracker.slots); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
     hud(); if (ev === 'fire') fire();
   } else if (app.mode === 'cut') { if (!cut.update(dt)) toEnd(); } else if (app.mode === 'end') cut.apply(CUT.total, dt);
 }
 document.fonts?.load('40px "Dela Gothic One"', 'Hollow Purple蒼赫茈六眼').catch(() => {}); document.fonts?.load('700 20px "Zen Kaku Gothic New"').catch(() => {});
 cut.load().catch(e => console.warn('Finale not loaded yet', e));
-const clipUi = on => { $('clip').textContent = on ? 'Remove my audio clip' : 'Use my own audio clip'; $('clipnote').textContent = on ? 'Your clip is loaded.' : ''; };
+const clipUi = on => { $('clip').textContent = on ? 'Remove my audio clip' : 'Use my own audio clip'; $('clipnote').textContent = on ? 'Your clip is loaded. The finale plays it from 0:06, or from the start if it is short.' : ''; };
 $('clip').onclick = async () => { sound.init(); if (sound.hasClip) { sound.setClip(null); await forget('clip'); clipUi(false); } else $('file').click(); };
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const b = await f.arrayBuffer(); await sound.setClip(b.slice(0)); clipUi(true); await keep('clip', b); } catch { $('clipnote').textContent = 'That file could not be read as audio.'; } };
 recall('clip').then(b => { if (b) { sound.raw.clip = Promise.resolve(b); sound.hasClip = true; clipUi(true); } });

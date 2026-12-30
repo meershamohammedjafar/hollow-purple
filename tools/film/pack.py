@@ -14,11 +14,11 @@ def stills():
         if os.path.exists(a): Image.open(a).convert('RGB').save(f'{OUT}/{b}.jpg',quality=90,subsampling=0)
 def films():
     D=json.load(open('tips.json'))
-    for n in ('roar','lunge','rip','hit'):
+    for n in (os.environ.get('ONLY') or 'roar lunge rip hit').split():
         k=len(glob.glob(f'fin/{n}_*.png'))
         if not k: continue
-        subprocess.run(['ffmpeg','-y','-v','error','-framerate','24','-i',f'fin/{n}_%03d.png','-vf','scale=1280:720:flags=lanczos,unsharp=5:5:0.5','-c:v','libx264','-preset','slow','-crf','19','-g','6','-pix_fmt','yuv420p','-movflags','+faststart','-map_metadata','-1','-an',f'{OUT}/{n}.mp4'],check=True)
-        if n in('rip','hit'): D[n]=[{a:round(b,4) for a,b in json.load(open(f)).items()} for f in sorted(glob.glob(f'fin/{n}_*.json'))]
+        subprocess.run(['ffmpeg','-y','-v','error','-framerate','24','-i',f'fin/{n}_%03d.png','-vf',('' if n=='roar' else 'minterpolate=fps=120:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,tmix=frames=3:weights=1 1 1,fps=24:round=near,')+'scale=1280:720:flags=lanczos,unsharp=5:5:0.45','-c:v','libx264','-preset','slow','-crf','19','-g','6','-pix_fmt','yuv420p','-movflags','+faststart','-map_metadata','-1','-an',f'{OUT}/{n}.mp4'],check=True)
+        if n in('rip','hit'): D[n]=[{a:round(b,4) for a,b in json.load(open(f)).items()} for f in sorted(glob.glob(f'fin/{n}_*.json'))] if k>50 else [{'x':.45,'y':.55,'r':.12,'d':9,'v':1}]*61
         print(n,k,os.path.getsize(f'{OUT}/{n}.mp4')//1000,'kB')
     json.dump(D,open(f'{OUT}/film.json','w'),separators=(',',':'))
 for a in sys.argv[1:]: globals()[a]()

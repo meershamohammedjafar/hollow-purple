@@ -17,7 +17,7 @@ export class Stage {
     this.bg = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.bgU, vertexShader: UV_VS,
       fragmentShader: `varying vec2 vUv; uniform sampler2D tP; uniform vec2 uScale,uLP[3]; uniform vec3 uLC[3],uE,uHot; uniform float uLI[3],uT,uPow,uVoid,uAura,uA; ${NOISE}${FIRE}
         vec2 map(vec2 w){ return w/uScale*.5+.5; }
-        void main(){ vec2 w=(vUv-.5)*vec2(uA,1.)*2.; vec2 u=map(w); vec4 s=texture2D(tP,u); vec3 c=s.rgb; float m=s.a, l=lum(c);
+        void main(){ vec2 w=(vUv-.5)*vec2(uA,1.)*2.2; vec2 u=map(w); vec4 s=texture2D(tP,u); vec3 c=s.rgb; float m=s.a, l=lum(c);
           vec2 e=vec2(.006,0.)/uScale; vec2 g=vec2(lum(texture2D(tP,u+e).rgb)-lum(texture2D(tP,u-e).rgb),lum(texture2D(tP,u+e.yx*vec2(1.,1.)).rgb)-lum(texture2D(tP,u-e.yx).rgb));
           vec2 ga=vec2(texture2D(tP,u+e*2.).a-texture2D(tP,u-e*2.).a,texture2D(tP,u+e.yx*2.).a-texture2D(tP,u-e.yx*2.).a);
           vec3 base=c; c=mix(vec3(l),c,1.-.35*uPow)*(1.-uPow*.68)*mix(vec3(1.),vec3(.8,.88,1.12),uPow);
@@ -43,7 +43,7 @@ export class Stage {
     this.reset();
   }
   reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
-  resize(w, h) { this.asp = w / h; this.cam.left = -this.asp; this.cam.right = this.asp; this.cam.updateProjectionMatrix(); this.bg.scale.set(this.asp * 2, 2, 1); this.fit(); }
+  resize(w, h) { this.asp = w / h; this.cam.left = -this.asp; this.cam.right = this.asp; this.cam.updateProjectionMatrix(); this.bg.scale.set(this.asp * 2.2, 2.2, 1); this.fit(); }
   fit(va = this.va || 16 / 9) { this.va = va; const s = Math.max(1, this.asp / va); this.bgU.uScale.value.set(va * s, s); this.bgU.uA.value = this.asp; this.map = (x, y) => ({ x: (1 - 2 * x) * va * s, y: (1 - 2 * y) * s }); }
 
   think(dt, hands) {

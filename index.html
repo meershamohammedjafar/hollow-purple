@@ -14,7 +14,7 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--night);color:var(--ink);font:500 17px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;object-fit:contain}
 h1,h2,.big{font-family:"Dela Gothic One","Arial Black",sans-serif;font-weight:400;line-height:1;margin:0;text-wrap:balance}
 button,input{font:inherit;color:inherit}
 button{min-height:48px;padding:10px 22px;border:0;border-radius:3px;cursor:pointer;font-weight:700;background:#ffffff1f;color:var(--ink)}
@@ -84,12 +84,12 @@ input[type=text]{background:#05070fb3;border:0;border-bottom:2px solid var(--mut
 
 <div id="bar" hidden>
   <span class="dot" id="live" hidden>Camera on</span><span class="dot" id="recdot" hidden>Recording</span>
-  <button id="mute" aria-pressed="false">Sound on</button><button id="skip">Skip</button><button id="home">Exit</button>
+  <button id="mute">Sound on</button><button id="skip">Skip</button><button id="home">Exit</button>
 </div>
 
-<section id="hud" hidden aria-live="polite">
-  <p id="lost" hidden>No hands in view. Step back until your hands and shoulders fit, with light on your face.</p>
-  <div id="ask"><div id="pose"></div><div><h2 id="do"></h2><p id="how"></p></div></div>
+<section id="hud" hidden>
+  <p id="lost" role="status" hidden>No hands in view. Step back until your hands and shoulders fit, with light on your face.</p>
+  <div id="ask"><div id="pose"></div><div aria-live="polite"><h2 id="do"></h2><p id="how"></p></div></div>
   <div id="track"><div id="fill"></div></div><div id="out"></div>
   <ol id="steps"><li>Blue</li><li>Red</li><li>Purple</li><li>Release</li></ol>
 </section>

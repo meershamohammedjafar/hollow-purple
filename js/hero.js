@@ -25,7 +25,7 @@ export class Hero {
   }
   clear() { this.ring.forEach(r => { r.score = -1; }); this.ready = false; }
   shoot(video, tracker) {
-    const s = this.ring[this.i = (this.i + 1) % this.ring.length], w = video.videoWidth, h = video.videoHeight; if (!w) return; if (s.c.width !== w) { s.c.width = w; s.c.height = h; }
+    const s = this.ring[this.i = (this.i + 1) % this.ring.length], w = video.videoWidth, h = video.videoHeight; if (!w) return; if (s.c.width !== w || s.c.height !== h) { s.c.width = w; s.c.height = h; }
     s.c.getContext('2d').drawImage(video, 0, 0, w, h); this.sg.drawImage(s.c, 0, 0, 160, 90); const d = this.sg.getImageData(0, 0, 160, 90).data; let e = 0;
     for (let y = 8; y < 82; y++) for (let x = 24; x < 136; x++) { const i = (y * 160 + x) * 4 + 1, l = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - 640] - d[i + 640]; e += Math.min(l * l, 4000); }
     s.score = e; s.eyes = tracker?.hasEyes ? tracker.eyes.map(q => ({ ...q })) : null; s.open = s.eyes ? Math.min(...s.eyes.map(q => (q.lo - q.up) / (q.r * w / h + 1e-5))) : 1; if (s.open < .55) s.score *= .4;
@@ -46,6 +46,6 @@ export class Hero {
     const hh = blur(h, SW, SH, 1), S = this.shape.image.data;
     for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const i = y * SW + x, gx = (hh[y * SW + Math.min(SW - 1, x + 1)] - hh[y * SW + Math.max(0, x - 1)]) / 2, gy = (hh[Math.min(SH - 1, y + 1) * SW + x] - hh[Math.max(0, y - 1) * SW + x]) / 2, q = 1 / Math.hypot(gx, gy, 1); S[i * 4] = (-gx * q * .5 + .5) * 255; S[i * 4 + 1] = (gy * q * .5 + .5) * 255; S[i * 4 + 2] = clamp(hh[i] / 40) * 255; S[i * 4 + 3] = clamp(lb[i] / (wb[i] + .02)) * 255; }
     this.shape.needsUpdate = true; if (!this.color || this.color.image !== c) { this.color?.dispose(); this.color = new THREE.CanvasTexture(c); this.color.colorSpace = THREE.NoColorSpace; this.color.generateMipmaps = false; this.color.minFilter = THREE.LinearFilter; } this.color.needsUpdate = true;
-    this.eyes = best.eyes; this.aspect = c.width / c.height; let top = H; for (let y = 0; y < H && top === H; y++) { let q = 0; for (let x = 0; x < W; x++) q += M[y * W + x] > 128; if (q > 6) top = y; } this.top = top / H; return this.ready = true;
+    this.eyes = best.eyes; this.aspect = c.width / c.height; let top = H; for (let y = 0; y < H && top === H; y++) { let q = 0; for (let x = 0; x < W; x++) q += M[y * W + x] > 128; if (q > 6) top = y; } this.top = top / H; const cx = this.eyes ? (this.eyes[0].x + this.eyes[1].x) / 2 : .5; this.cropped = M[W + Math.round(clamp(cx) * (W - 1))] > 128; return this.ready = true;
   }
 }

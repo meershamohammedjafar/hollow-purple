@@ -65,12 +65,12 @@ export class Sound {
   }
   stopTrack() { const k = this.track; if (!k) return; const t = this.c.currentTime; this.track = null; for (const [n, g] of k.parts) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .04); try { n.stop(t + .3); } catch { continue; } } }
   finale(at = 0) {
-    if (!this.c) return; this.stopTrack(); const b = this.buf.finale, clip = this.hasClip && this.buf.clip, t = this.c.currentTime, parts = []; if (!b || at >= b.duration) return;
+    if (!this.c) return; this.stopTrack(); const b = this.buf.finale, clip = this.hasClip && this.buf.clip, skip = clip && clip.duration < CLIP.at + 1.5 ? 0 : CLIP.at, end = clip ? Math.min(CLIP.to, CLIP.from + clip.duration - skip) : 0, t = this.c.currentTime, parts = []; if (!b || at >= b.duration) return;
     const put = (buf, when, from, dur) => { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = buf; s.connect(g); g.connect(this.bus); s.start(when, from, dur); parts.push([s, g]); return g.gain; };
-    const v = put(b, t, at); v.setValueAtTime(at > .05 ? 0 : 1, t); const u = x => t + Math.max(0, x - at), inside = at > CLIP.from && at < CLIP.to; if (at > .05) v.linearRampToValueAtTime(clip && inside ? CLIP.under : 1, t + .02);
-    if (clip && at < CLIP.to) {
-      if (!inside) { v.setValueAtTime(1, u(CLIP.from - .1)); v.linearRampToValueAtTime(CLIP.under, u(CLIP.from + .3)); } v.setValueAtTime(CLIP.under, u(CLIP.to - .7)); v.linearRampToValueAtTime(1, u(CLIP.to + .5));
-      const w = u(CLIP.from), off = CLIP.at + Math.max(0, at - CLIP.from), left = Math.min(clip.duration - off, CLIP.to - Math.max(at, CLIP.from)); if (left > .1) { const g = put(clip, w, off, left); g.setValueAtTime(0, w); g.linearRampToValueAtTime(CLIP.gain, w + .15); g.setValueAtTime(CLIP.gain, w + Math.max(.2, left - .5)); g.linearRampToValueAtTime(0, w + left); }
+    const v = put(b, t, at); v.setValueAtTime(at > .05 ? 0 : 1, t); const u = x => t + Math.max(0, x - at), inside = at > CLIP.from && at < end; if (at > .05) v.linearRampToValueAtTime(clip && inside ? CLIP.under : 1, t + .02);
+    if (clip && at < end) {
+      if (!inside) { v.setValueAtTime(1, u(CLIP.from - .1)); v.linearRampToValueAtTime(CLIP.under, u(CLIP.from + .3)); } v.setValueAtTime(CLIP.under, Math.max(u(CLIP.from + .3), u(end - .7))); v.linearRampToValueAtTime(1, u(end + .5));
+      const w = u(CLIP.from), off = skip + Math.max(0, at - CLIP.from), left = end - Math.max(at, CLIP.from); if (left > .1) { const g = put(clip, w, off, left); g.setValueAtTime(0, w); g.linearRampToValueAtTime(CLIP.gain, w + .15); g.setValueAtTime(CLIP.gain, w + Math.max(.2, left - .5)); g.linearRampToValueAtTime(0, w + left); }
     }
     this.track = { parts, t0: t - at };
   }

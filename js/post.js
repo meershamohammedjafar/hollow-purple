@@ -61,7 +61,7 @@ export class Post {
       }`, this.u);
   }
   setSize(w, h) {
-    this.w = w; this.h = h; this.main.setSize(w, h); this.freeze.setSize(w, h); this.u.uA.value = w / h;
+    this.w = w; this.h = h; this.main.setSize(w, h); this.u.uA.value = w / h;
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
   }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
@@ -69,7 +69,7 @@ export class Post {
     const u = this.u; u.uShock.value.forEach(v => v.set(.5, .5, 0, 0)); u.uWarp.value.forEach(v => v.set(.5, .5, 1, 0)); u.uRad.value.set(.5, .5, 0); u.uChroma.value = 0; u.uFlash.value.set(1, 1, 1, 0);
     u.uInk.value = 0; u.uVig.value = .5; u.uBars.value = 0; u.uLines.value.set(.5, .5, 0, 1); u.uBloom.value = .55; u.uFade.value = 0; u.uO.value = 0; u.uGrain.value = .022;
   }
-  capture() { this.copy.uniforms.t.value = this.main.texture; this.pass(this.copy, this.freeze); }
+  capture() { this.freeze.setSize(this.w, this.h); this.copy.uniforms.t.value = this.main.texture; this.pass(this.copy, this.freeze); }
   finish(target = null) {
     const r = this.r, auto = r.autoClear; r.autoClear = false;
     let src = this.main;
