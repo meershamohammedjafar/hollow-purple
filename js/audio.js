@@ -1,13 +1,13 @@
 import { clamp } from './util.js';
 
-const LOOPS = ['blue', 'red', 'purple', 'air'], SHOTS = ['blue-start', 'blue-lock', 'red-start', 'red-lock', 'merge', 'ready', 'finale'];
+const LOOPS = ['blue', 'red', 'purple', 'air'], SHOTS = ['blue-start', 'blue-lock', 'red-start', 'red-lock', 'merge', 'ready', 'finale', 'clip'];
 const CLIP = { blue: [1.02, 2.95], red: [3.96, 2.45], from: 5.4, at: 6.4, to: 20.3, gain: 2.5, under: .3 };
 const PAD = .25, PERIOD = 8, LEVEL = .9;
 
 export class Sound {
   constructor() {
-    this.on = true; this.hasClip = false; this.buf = {}; this.loops = {};
-    const get = n => fetch(new URL(`../sounds/${n}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); }).catch(e => { console.warn('Sound missing', e); return null; });
+    this.on = true; this.hasClip = false; this.own = false; this.buf = {}; this.loops = {};
+    const get = this.get = n => fetch(new URL(`../sounds/${n}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); }).catch(e => { console.warn('Sound missing', e); return null; });
     this.raw = Object.fromEntries([...LOOPS.map(n => 'loop-' + n), ...SHOTS].map(n => [n, get(n)]));
   }
   init() {
@@ -22,13 +22,13 @@ export class Sound {
     this.loaded = Promise.all(Object.entries(this.raw).map(async ([n, p]) => {
       const a = await p; if (!a) return;
       try { this.buf[n] = await c.decodeAudioData(a); } catch (e) { console.warn('Sound unreadable', n, e); return; }
+      if (n === 'clip') this.hasClip = true;
       if (n.startsWith('loop-')) this.startLoop(n.slice(5), this.buf[n]);
     }));
     return this.loaded;
   }
   async setClip(bytes) {
-    if (!bytes) { this.hasClip = false; this.buf.clip = null; this.raw.clip = null; return; }
-    this.init(); this.buf.clip = await this.c.decodeAudioData(bytes); this.hasClip = true;
+    this.init(); const own = !!bytes, a = bytes || await this.get('clip'); this.buf.clip = a ? await this.c.decodeAudioData(a) : null; this.hasClip = !!a; this.own = own;
   }
   line(k) {
     const b = this.buf.clip; if (!this.hasClip || !b) return false; const [at, d] = CLIP[k], t = this.c.currentTime, s = this.c.createBufferSource(), g = this.c.createGain(); if (at + d > b.duration) return false;

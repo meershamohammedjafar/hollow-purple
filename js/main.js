@@ -118,9 +118,9 @@ function step(dt, now) {
 }
 document.fonts?.load('40px "Dela Gothic One"', 'Hollow Purple蒼赫茈六眼').catch(() => {}); document.fonts?.load('700 20px "Zen Kaku Gothic New"').catch(() => {});
 cut.load().catch(e => console.warn('Finale not loaded yet', e));
-const clipUi = on => { $('clip').textContent = on ? 'Remove my audio clip' : 'Use my own audio clip'; $('clipnote').textContent = on ? 'Your clip is loaded. The finale plays it from 0:06, or from the start if it is short.' : ''; };
-$('clip').onclick = async () => { sound.init(); if (sound.hasClip) { sound.setClip(null); await forget('clip'); clipUi(false); } else $('file').click(); };
+const clipUi = on => { $('clip').textContent = on ? 'Back to the original audio' : 'Use a different audio clip'; $('clipnote').textContent = on ? 'Your clip is loaded. The finale plays it from 0:06, or from the start if it is short.' : ''; };
+$('clip').onclick = async () => { sound.init(); if (sound.own) { await sound.setClip(null); await forget('clip'); clipUi(false); } else $('file').click(); };
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const b = await f.arrayBuffer(); await sound.setClip(b.slice(0)); clipUi(true); await keep('clip', b); } catch { $('clipnote').textContent = 'That file could not be read as audio.'; } };
-recall('clip').then(b => { if (b) { sound.raw.clip = Promise.resolve(b); sound.hasClip = true; clipUi(true); } });
+recall('clip').then(b => { if (b) { sound.raw.clip = Promise.resolve(b); sound.own = true; clipUi(true); } });
 show('title'); requestAnimationFrame(frame);
 window.hp = { app, stage, cut, hero, tracker, plate, post, sound, step, fire, toStage, seek: (t, dt) => cut.seek(t, dt) };

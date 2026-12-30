@@ -31,9 +31,9 @@ To put it online for free: repository **Settings → Pages → Deploy from a bra
 
 **Best results:** a computer with a graphics card, Chrome or Edge, light on your face, and enough distance that your hands and shoulders fit in view. No webcam? Press and hold to charge, let go to fire. Holding the mouse or space bar also helps a stage along if a pose will not register.
 
-## Your own audio
+## Audio
 
-"Use my own audio clip" on the title screen plays a sound file from your device over the finale and mixes the built-in sound underneath. It is timed for a clip that calls Blue at 0:01, Red at 0:04, merges at 0:11.5, releases at 0:16.5 and lands at 0:19. The file is never uploaded.
+The voice and effects clip the finale is cut to (`sounds/clip.mp3`) was supplied by the project's author. The other sounds play underneath it and keep going for as long as you hold a pose. "Use a different audio clip" on the title screen swaps it for a file from your device, which is never uploaded.
 
 ## Privacy
 
@@ -63,10 +63,10 @@ To preview any moment of the finale, open the browser console and run `hp.app.pa
 
 ## Credits
 
-A fan-made, unofficial project. Limitless, Blue, Red, Hollow Purple, Infinity and the Six Eyes come from ***Jujutsu Kaisen* by Gege Akutami**. No official artwork, footage or audio is used: the visuals are original, and the soundtrack is an original mix built from freely licensed recordings.
+A fan-made, unofficial project. Limitless, Blue, Red, Hollow Purple, Infinity and the Six Eyes come from ***Jujutsu Kaisen* by Gege Akutami**. The visuals are original. The main audio clip was supplied by the project's author, and the sounds around it are an original mix built from freely licensed recordings.
 
 Rendered with [Blender](https://www.blender.org). Built with [three.js](https://threejs.org) (MIT) and [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Licence texts are in `vendor/licenses`.
 
-The soundtrack includes recordings from "Oculus Audio Pack 01" by Oculus VR, LLC ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified, plus public-domain recordings. Full list in [`tools/raw/CREDITS.md`](tools/raw/CREDITS.md).
+The sound effects include recordings from "Oculus Audio Pack 01" by Oculus VR, LLC ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified, plus public-domain recordings. Full list in [`tools/raw/CREDITS.md`](tools/raw/CREDITS.md).
 
 **Contains bright flashes and screen shake.** "Reduce flashing" on the title screen tones them down.
