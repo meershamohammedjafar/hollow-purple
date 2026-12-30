@@ -56,6 +56,8 @@ input[type=text]{background:#05070fb3;border:0;border-bottom:2px solid var(--mut
 .dot{font-size:14px;margin-right:auto;display:flex;gap:8px;align-items:center;background:#05070f8c;padding:8px 12px}
 .dot::before{content:"";width:10px;height:10px;border-radius:50%;background:#35d07f}#recdot{margin-right:0}#recdot::before{background:var(--red)}
 #end{position:fixed;left:0;right:0;bottom:0;padding:20px clamp(20px,5vw,72px) clamp(22px,4vh,44px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
+#wait{position:fixed;inset:auto 0 12vh;text-align:center;font-weight:700;margin:0}
+.own{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.own button{min-height:44px;padding:8px 14px;font-size:15px}
 #fail{position:fixed;inset:0;display:grid;place-content:center;padding:24px;text-align:center}
 @media(max-width:600px){#title{background:linear-gradient(0deg,#05070ff2 30%,#05070f66 75%,#05070f00)}#title>div{padding-top:46vh}#pose,#pose svg{height:52px}#ask{gap:14px}#home{display:none}}
 </style>
@@ -74,8 +76,9 @@ input[type=text]{background:#05070fb3;border:0;border-bottom:2px solid var(--mut
       <label>Your name <input type="text" id="name" maxlength="24" placeholder="for the end card" autocomplete="off"></label>
       <label><input type="checkbox" id="rec"> Record this run</label>
       <label><input type="checkbox" id="calm"> Reduce flashing</label>
+      <span class="own"><button id="clip" type="button">Use my own audio clip</button><input type="file" id="file" accept="audio/*" hidden><span id="clipnote" role="status"></span></span>
     </div>
-    <p class="small">Contains bright flashes and shaking. The camera picture stays on this device. Fan-made and unofficial: Limitless, Blue, Red and Hollow Purple come from Jujutsu Kaisen by Gege Akutami.</p>
+    <p class="small">Contains bright flashes and shaking. The camera picture and any audio clip you add stay on this device. Fan-made and unofficial: Limitless, Blue, Red and Hollow Purple come from Jujutsu Kaisen by Gege Akutami.</p>
   </div>
 </main>
 
@@ -95,6 +98,7 @@ input[type=text]{background:#05070fb3;border:0;border-bottom:2px solid var(--mut
   <span id="saved" role="status"></span><button id="save" hidden>Save video</button><button id="replay">Replay finale</button><button id="quit">Title screen</button><button class="main" id="again">Cast it again</button>
 </section>
 
+<p id="wait" role="status" hidden>Loading the finale</p>
 <div id="fail" hidden><p>This needs WebGL, which is switched off or unavailable in this browser. Try a recent Chrome, Edge, Firefox or Safari on a computer.</p></div>
 <script type="module" src="js/main.js"></script>
 </body>

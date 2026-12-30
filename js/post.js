@@ -54,7 +54,7 @@ export class Post {
           vec3 paper=vec3(1.), ink=vec3(.02); if(uInk>1.5) c=mix(paper,ink,b); else c=mix(ink,paper,b);
           float mid=band(.24,l+g)*(1.-b); c=mix(c,uE,mid*(uInk>2.5?1.:.85)); }
         c=mix(c,uFlash.rgb,uFlash.a);
-        if(uO>.5){ vec4 o=texture2D(tO,uv); vec4 o2=texture2D(tO,uv+dir*uChroma*1.4); c=c*(1.-o.a)+o.rgb; c.r=mix(c.r,o2.r,step(.01,abs(o2.a-o.a))*min(1.,uChroma*30.)*o2.a); }
+        if(uO>.5){ vec4 o=texture2D(tO,vUv); c=c*(1.-o.a)+o.rgb; }
         c+=(hash(vUv*vec2(1921.,1083.)+fract(uT*7.))-.5)*uGrain;
         c*=step(uBars,vUv.y)*step(vUv.y,1.-uBars); c*=1.-uFade;
         gl_FragColor=vec4(c,1.);

@@ -42,30 +42,30 @@ export class Stage {
     function tint2(b, add) { b.mat.uniforms.uE.value = PAL.purple; b.mat.uniforms.uHot.value = PAL.purpleHot; add(b.mesh, 6); return b; }
     this.reset();
   }
-  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, near: 0, nearT: -9, active: false }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
+  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
   resize(w, h) { this.asp = w / h; this.cam.left = -this.asp; this.cam.right = this.asp; this.cam.updateProjectionMatrix(); this.bg.scale.set(this.asp * 2, 2, 1); this.fit(); }
   fit(va = this.va || 16 / 9) { this.va = va; const s = Math.max(1, this.asp / va); this.bgU.uScale.value.set(va * s, s); this.bgU.uA.value = this.asp; this.map = (x, y) => ({ x: (1 - 2 * x) * va * s, y: (1 - 2 * y) * s }); }
 
   think(dt, hands) {
     const t = this.t, H = hands.filter(h => h.seen), up = h => h.palm.y > -.92; let ev = null; const near = (v, p, k) => { v.x = damp(v.x, p.x, k, dt); v.y = damp(v.y, p.y, k, dt); };
-    this.active = false;
+    this.active = false; let v = H.length ? -1 : 0; for (const h of H) if (h.last !== h.pt) { v = Math.max(v, h.last - h.pt < 200 ? Math.hypot(h.palm.x - h.px, h.palm.y - h.py) / (h.last - h.pt) * 1000 : 0); h.px = h.palm.x; h.py = h.palm.y; h.pt = h.last; } if (v >= 0) this.vel = v; this.speed = damp(this.speed, clamp((this.vel - .8) / 3.2), this.vel > .8 ? 14 : 6, dt);
     if (this.step === STEP.BLUE) {
       const h = H.find(h => POSE.open(h) && up(h) && (this.blueHand < 0 || h.id === this.blueHand || H.length < 2)) || H.find(h => POSE.open(h) && up(h));
-      if (h) { if (this.b < .02) { this.pb.set(h.above.x, h.above.y); this.audio?.spark(0); } this.blueHand = h.id; this.b += dt / 1.5; this.active = true; } else this.b = Math.max(0, this.b - dt * .5);
+      if (h) { if (this.b === 0) { this.pb.set(h.above.x, h.above.y); this.cue(0); } this.blueHand = h.id; this.b += dt / 1.65; this.active = true; } else this.b = Math.max(0, this.b - dt * .5);
       if (this.b >= 1) { this.b = 1; this.step = STEP.RED; this.pulse = 0; this.audio?.blue(); }
     } else if (this.step === STEP.RED) {
       const h = H.find(h => POSE.point(h) && h.id !== this.blueHand) || H.find(POSE.point);
-      if (h) { if (this.r < .02) { this.pr.set(h.tip.x, h.tip.y); this.audio?.spark(1); } this.redHand = h.id; this.r += dt / 1.5; this.active = true; } else this.r = Math.max(0, this.r - dt * .5);
+      if (h) { if (this.r === 0) { this.pr.set(h.tip.x, h.tip.y); this.cue(1); } this.redHand = h.id; this.r += dt / 1.65; this.active = true; } else this.r = Math.max(0, this.r - dt * .5);
       if (this.r >= 1) { this.r = 1; this.step = STEP.COMBINE; this.pulseR = 0; this.audio?.red(); }
     } else if (this.step === STEP.COMBINE) {
       const a = hands[this.blueHand], b = hands[this.redHand], two = a !== b && a?.seen && b?.seen;
       const d = two ? Math.min(Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y), Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y)) : Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y);
       const lim = two ? Math.max(.62, (a.size + b.size) * 1.5) : .6; if (d < lim && (two || H.length)) this.nearT = t;
       if (t - this.nearT < 1.1) { this.m += dt / 1.8; this.active = true; } else this.m = Math.max(0, this.m - dt * .4);
-      if (this.m >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.collapse(true); }
+      if (this.m >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.merge(); }
     } else if (this.step === STEP.PREPARE || this.step === STEP.RELEASE) {
       const f = H.find(POSE.fold); if (f) { if (t - this.foldT > .7) this.h = Math.max(0, this.h - .3); this.foldHand = f.id; this.foldT = t; this.h += dt / .8; this.active = true; }
-      if (this.h >= 1) { if (this.step === STEP.PREPARE) { this.step = STEP.RELEASE; this.audio?.lock(); } this.output = Math.min(2, 1 + Math.max(0, this.h - 1) * .8 / 4); }
+      if (this.h >= 1) { if (this.step === STEP.PREPARE) { this.step = STEP.RELEASE; this.audio?.ready(); } this.output = Math.min(2, 1 + Math.max(0, this.h - 1) * .8 / 4); }
       const k = hands[this.foldHand]; if (this.step === STEP.RELEASE && k?.seen && t - this.foldT < .9 && POSE.flick(k)) ev = this.fire();
     }
     const bh = hands[this.blueHand], rh = hands[this.redHand];
@@ -77,12 +77,14 @@ export class Stage {
     for (const p of [this.pb, this.pr, this.pp]) { p.x = clamp(p.x, -this.asp + .15, this.asp - .15); p.y = clamp(p.y, -.8, .78); }
     return ev;
   }
+  cue(k) { if (this.t - this.cueT[k] > .4) this.audio?.spark(k); this.cueT[k] = this.t; }
   assist(dt) {
-    this.active = true; const s = this.step;
-    if (s === STEP.BLUE && (this.b += dt / 1.6) >= 1) { this.b = 1; this.step = STEP.RED; this.pulse = 0; this.audio?.blue(); }
-    else if (s === STEP.RED && (this.r += dt / 1.6) >= 1) { this.r = 1; this.step = STEP.COMBINE; this.pulseR = 0; this.audio?.red(); }
-    else if (s === STEP.COMBINE && (this.m += dt / 2.2) >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.collapse(true); }
-    else if (s >= STEP.PREPARE && s < STEP.FIRED) { this.h += dt / .9; if (this.h >= 1 && s === STEP.PREPARE) { this.step = STEP.RELEASE; this.audio?.lock(); } if (this.h > 1) this.output = Math.min(2, 1 + (this.h - 1) / 5); }
+    this.active = true; const s = this.step; this.speed = damp(this.speed, 0, 6, dt);
+    if (s === STEP.BLUE && this.b === 0) this.cue(0); else if (s === STEP.RED && this.r < .25 && this.r + dt / 1.65 >= .25) this.cue(1);
+    if (s === STEP.BLUE && (this.b += dt / 1.65) >= 1) { this.b = 1; this.step = STEP.RED; this.pulse = 0; this.audio?.blue(); }
+    else if (s === STEP.RED && (this.r += dt / 1.65) >= 1) { this.r = 1; this.step = STEP.COMBINE; this.pulseR = 0; this.audio?.red(); }
+    else if (s === STEP.COMBINE && (this.m += dt / 2.2) >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.merge(); }
+    else if (s >= STEP.PREPARE && s < STEP.FIRED) { this.h += dt / .9; if (this.h >= 1 && s === STEP.PREPARE) { this.step = STEP.RELEASE; this.audio?.ready(); } if (this.h > 1) this.output = Math.min(2, 1 + (this.h - 1) / 5); }
   }
   fire() { this.step = STEP.FIRED; return 'fire'; }
 
