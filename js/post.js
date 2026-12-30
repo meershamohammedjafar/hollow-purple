@@ -24,16 +24,16 @@ export class Post {
     this.copy = mat(`varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,vUv); }`, { t: T() });
     const V4 = (x = 0, y = 0, z = 0, w = 0) => new THREE.Vector4(x, y, z, w);
     this.u = {
-      tS: T(), tB: T(), tO: T(), tG: T(), uGuard: { value: new THREE.Vector3(0, 1, 1) }, uSafe: { value: V4() }, uO: { value: 0 }, uT: { value: 0 }, uA: { value: 1 },
+      tS: T(), tB: T(), tO: T(), tG: T(), uGuard: { value: new THREE.Vector3(0, -1, -1) }, uFrom: { value: new THREE.Vector2(.5, .5) }, uSafe: { value: V4() }, uO: { value: 0 }, uT: { value: 0 }, uA: { value: 1 },
       uShock: { value: [V4(), V4(), V4()] }, uWarp: { value: [V4(), V4(), V4()] }, uRad: { value: new THREE.Vector3() }, uChroma: { value: 0 },
       uFlash: { value: V4() }, uInk: { value: 0 }, uE: { value: new THREE.Color() }, uD: { value: new THREE.Color() },
       uVig: { value: .5 }, uGrain: { value: .05 }, uBars: { value: 0 }, uLines: { value: V4() }, uBloom: { value: .9 }, uFade: { value: 0 }
     };
     this.comp = mat(`
-      varying vec2 vUv; uniform sampler2D tS,tB,tO,tG; uniform vec3 uGuard; uniform vec4 uSafe; uniform float uO,uT,uA,uChroma,uInk,uVig,uGrain,uBars,uBloom,uFade;
+      varying vec2 vUv; uniform sampler2D tS,tB,tO,tG; uniform vec3 uGuard; uniform vec2 uFrom; uniform vec4 uSafe; uniform float uO,uT,uA,uChroma,uInk,uVig,uGrain,uBars,uBloom,uFade;
       uniform vec4 uShock[3],uWarp[3],uFlash,uLines; uniform vec3 uRad,uE,uD;
       ${NOISE}
-      float shield(vec2 p){ float a=uGuard.x>0.?uGuard.x*texture2D(tG,.5-(p-.5)*uGuard.yz).r:0.; if(uSafe.w>0.) a=max(a,uSafe.w*(1.-smoothstep(.55,1.5,length((p-uSafe.xy)*vec2(uA,1.))/uSafe.z))); return a; }
+      float shield(vec2 p){ float a=uGuard.x>0.?uGuard.x*texture2D(tG,uFrom+(p-.5)*uGuard.yz).r:0.; if(uSafe.w>0.) a=max(a,uSafe.w*(1.-smoothstep(.55,1.5,length((p-uSafe.xy)*vec2(uA,1.))/uSafe.z))); return a; }
       vec3 S(vec2 u){ u=clamp(u,.001,.999); return texture2D(tS,u).rgb+texture2D(tB,u).rgb*uBloom*.55; }
       void main(){
         vec2 uv=vUv; float ring=0.; vec2 mv=vec2(0.);

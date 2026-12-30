@@ -48,7 +48,7 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 | `js/carve.js`, `js/cutout.js` | Trace you in the final pose, zooming in on head, arms and hands, on your device (LiteRT) |
 | `js/plate.js` | Turns each webcam frame into a mirrored cut-out with glowing irises |
 | `js/stage.js` | The live part: five stages, hand fire, orbs, relighting your room |
-| `js/hero.js` | Picks the steadiest, sharpest frame of your final pose and prepares it while you hold |
+| `js/hero.js` | Takes three photos as you cast (Blue, Red, Purple), picking the steadiest and sharpest frame of each |
 | `js/finale.js` | The finale as a timeline. `CUT` holds every timing |
 | `film/` | The rendered shots of the curse and the street |
 | `tools/film/` | The curse, the street and the shots as code: sculpted, animated and ray traced in Blender (`bpy`) |

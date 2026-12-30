@@ -64,12 +64,12 @@ function toTitle() { app.run++; app.shots = 0; $('wait').hidden = true; cut.stop
 function stopCam() { app.video?.srcObject?.getTracks().forEach(t => t.stop()); app.video = null; plate.setVideo(null); plate.hasMask = false; $('live').hidden = true; }
 
 $('go').onclick = async () => {
-  sound.init(); const b = $('go'), say = t => { $('msg').textContent = t; }; b.disabled = $('nocam').disabled = true; say('Allow the camera when your browser asks.');
+  sound.init(); const b = $('go'), say = t => { $('msg').textContent = t; }; b.disabled = $('nocam').disabled = true; say('Allow the camera when your browser asks.'); hero.cutout.prime();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotFoundError' });
     const ms = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
     const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = ms; app.video = v; await v.play(); $('live').hidden = false;
-    if (!tracker.hand) await tracker.load(p => say(`Loading hand tracking, ${Math.round(p * 100)}%`)); hero.cutout.prime();
+    if (!tracker.hand) await tracker.load(p => say(`Loading hand tracking, ${Math.round(p * 100)}%`));
     plate.setVideo(v); stage.fit(v.videoWidth / v.videoHeight || 16 / 9); say(''); toStage(true);
   } catch (e) {
     console.warn(e); stopCam();
@@ -120,14 +120,16 @@ function frame(now) {
   requestAnimationFrame(frame); if (app.paused) { last = now; return; } const raw = (now - last) / 1000; last = now; step(Math.min(app.mode === 'cut' ? .25 : .1, raw), now);
   if (raw < .25 && (app.mode === 'stage' || app.mode === 'cut')) pace(raw);
 }
+hero.hurry = () => app.mode !== 'stage';
+const marks = () => ({ blue: tracker.slots[stage.blueHand], red: tracker.slots[stage.redHand] });
 function step(dt, now) {
   app.t += dt; const live = app.cam && app.video && app.mode === 'stage';
-  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && stage.h > .25 && now - (app.shot || 0) > 170) { app.shot = now; hero.shoot(app.video, tracker); } if (stage.step === STEP.RELEASE && stage.h > 1.05) hero.draft(tracker); }
-  if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold' || app.mode === 'end') && now - app.shot > 90) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker, hero.ready ? 900 : 1000, () => app.mode !== 'cut' || cut.t < CUT.lunge); app.video.pause(); } }
+  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); const st = stage.step, ph = st === STEP.BLUE ? stage.b > .35 && 'blue' : st === STEP.RED ? stage.r > .35 && 'red' : st >= STEP.PREPARE && stage.pulse > .6 && 'purple'; if (ph && now - (app.shot || 0) > 170) { app.shot = now; hero.enter(ph); hero.shoot(app.video, tracker, marks()); } if (stage.step === STEP.RELEASE && stage.h > 1.05) hero.draft(tracker); }
+  if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold' || app.mode === 'end') && now - app.shot > 90) { app.shot = now; tracker.update(app.video, now, stage.map); hero.enter('purple'); hero.shoot(app.video, tracker, marks()); if (--app.shots === 0) { hero.develop('purple', tracker, hero.ready ? 4000 : 1000, () => app.mode !== 'cut' || cut.t < (hero.poses.red.ready ? CUT.merge : CUT.lunge)); app.video.pause(); } }
   if (app.mode === 'title') { if (cut.poster) cut.title(dt); }
   else if (app.mode === 'stage') {
-    const sd = Math.min(dt, .05); let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);
-    if (app.cam) stage.draw(sd, tracker.slots, true, tracker.hasEyes ? tracker.eyes : null); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
+    const sd = Math.min(dt, .05), was = stage.step; let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);
+    if (app.cam && was < stage.step) { if (was === STEP.BLUE) hero.develop('blue', tracker).catch(() => {}); else if (was === STEP.RED) hero.develop('red', tracker).catch(() => {}); } if (app.cam) stage.draw(sd, tracker.slots, true, tracker.hasEyes ? tracker.eyes : null); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
     hud(); if (ev === 'fire') fire();
   } else if (app.mode === 'cut') { if (!cut.update(dt)) toEnd(); } else if (app.mode === 'end') cut.apply(CUT.total, dt);
 }

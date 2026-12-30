@@ -11,7 +11,7 @@ async function trace(rgba, points) {
 self.onmessage = async ({ data: { id, frame, info } }) => {
   try {
     tools ||= await import(base + 'js/carve.js');
-    if (!frame) { self.postMessage({ id }); await load().catch(e => { broken = true; console.warn('Fine cut-out unavailable', e); }); if (!broken) { await trace(new Uint8ClampedArray(N * N * 4), [[.5, .5]]); ready = true; } return; }
+    if (!frame) { await load().catch(e => { broken = true; console.warn('Fine cut-out unavailable', e); }); if (!broken) { await trace(new Uint8ClampedArray(N * N * 4), [[.5, .5]]); ready = true; } self.postMessage({ warm: true }); return; }
     const out = await tools.carve(frame, frame.width, frame.height, info, ready ? trace : null); frame.close(); self.postMessage({ id, out }, [out.M.buffer, out.S.buffer]);
   } catch (e) { frame?.close(); self.postMessage({ id, error: String(e) }); }
 };
