@@ -24,9 +24,10 @@ export class Finale {
     this.hu = { tC: none(), tM: none(), tN: none(), uT: { value: 0 }, uAmb: { value: V3() }, uL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLC: { value: [0, 1, 2, 3].map(() => V3()) }, uRim: { value: V3() }, uRimD: { value: new THREE.Vector2(.5, .85) }, uP: { value: new THREE.Vector4(0, 0, 1, 1) }, uPar: { value: new THREE.Vector2() }, uFade: { value: 1 }, uFlat: { value: 0 }, uWind: { value: 0 }, uEyes: { value: 0 }, uA: { value: 16 / 9 }, uHead: { value: new THREE.Vector4() }, uKeyP: { value: V3(.5, .4, .1) }, uKey: { value: V3() }, uTurn: { value: 1 }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLid: { value: [new THREE.Vector2(), new THREE.Vector2()] } };
     this.me = quad(`varying vec2 vUv; uniform sampler2D tC,tM,tN; uniform float uT,uFade,uFlat,uWind; uniform vec3 uAmb,uLC[4],uRim; uniform vec4 uL[4],uP; uniform vec2 uRimD,uPar; uniform vec4 uHead; uniform vec3 uKeyP,uKey; uniform float uTurn; ${NOISE}${EYES}
       float M(vec2 u){ return texture2D(tM,clamp(u,.002,.998)).r; }
+      float Ms(vec2 u){ vec2 p=vec2(.7/960.,.7/540.); return smoothstep(.2,.8,M(u)*.28+(M(u+p)+M(u-p)+M(u+p*vec2(1.,-1.))+M(u-p*vec2(1.,-1.)))*.18); }
       void main(){ vec2 u=vec2(.5-(vUv.x-.5)*uTurn,1.-vUv.y); vec4 g0=texture2D(tN,u); u+=uPar*(g0.b-.35)*vec2(-uTurn,1.);
         float edge0=1.-smoothstep(.0,.35,g0.b); u.x+=(vn(vec2(u.y*7.-uT*1.3,uT*2.1))-.5)*.010*uWind*edge0*smoothstep(.9,.2,u.y);
-        float m=M(u); if(m<.01) discard; vec4 g=texture2D(tN,u); vec2 px=vec2(1./640.,1./360.);
+        float m=Ms(u); if(m<.01) discard; vec4 g=texture2D(tN,u); vec2 px=vec2(1./640.,1./360.);
         vec2 dir=vec2(M(u+vec2(px.x*2.,0.))-M(u-vec2(px.x*2.,0.)),M(u+vec2(0.,px.y*2.))-M(u-vec2(0.,px.y*2.))); vec2 cu=u+dir*px*5.*(1.-m*.6);
         vec3 s=texture2D(tC,vec2(cu.x,1.-cu.y)).rgb; vec2 e=vec2(1./1280.,1./720.)*1.5; float l=lum(s), lx=lum(texture2D(tC,vec2(cu.x+e.x,1.-cu.y)).rgb)-lum(texture2D(tC,vec2(cu.x-e.x,1.-cu.y)).rgb), ly=lum(texture2D(tC,vec2(cu.x,1.-cu.y-e.y)).rgb)-lum(texture2D(tC,vec2(cu.x,1.-cu.y+e.y)).rgb);
         vec3 al=s/(mix(1.,g.a,.72)+.06)*.62; float la=lum(al); al=mix(vec3(la),al,.74); al=clamp(al,0.,1.2);

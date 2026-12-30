@@ -24,7 +24,7 @@ export class Stage {
           vec3 night=mix(vec3(.02,.03,.07),vec3(.07,.05,.16),fbm(w*1.6+uT*.05)); float st=step(.9975,hash(floor(w*210.))); night+=st*(.4+.6*hash(floor(w*210.)+floor(uT*3.)))*.9; c=mix(c,night,uVoid*(1.-m));
           for(int i=0;i<3;i++){ vec2 d=uLP[i]-w; float q=length(d); float at=uLI[i]/(1.+q*q*5.); vec2 dir=d/(q+.001);
             c+=uLC[i]*at*(base*.85+.025)*(.55+clamp(dot(-g,dir)*5.,-.35,1.2))*mix(1.-uVoid*.8,1.,m); c+=mix(uLC[i],vec3(1.),.2)*at*max(0.,dot(-ga,dir))*.7*m; }
-          if(uAura>.01){ float f=0.; for(int i=0;i<9;i++){ float k=float(i)/8.; float n=fbm(w*vec2(3.4,1.7)-vec2(0.,uT*(1.9+k))+float(i)*.13); vec2 o=vec2((n-.5)*.24*k,-k*.42*uAura*(.4+n)); f=max(f,texture2D(tP,clamp(map(w+o),0.,1.)).a*(1.-k*.85)*(.5+n*.8)); }
+          if(uAura>.01){ float f=0.; float jt=hash(gl_FragCoord.xy*.37+fract(uT)); for(int i=0;i<9;i++){ float k=(float(i)+jt)/9.; float n=fbm(w*vec2(3.4,1.7)-vec2(0.,uT*(1.9+k))+float(i)*.13); vec2 o=vec2((n-.5)*.30*k,-k*.30*uAura*(.15+1.3*n*n)); f=max(f,texture2D(tP,clamp(map(w+o),0.,1.)).a*(1.-k)*(1.-k*.5)*(.35+n)); }
             vec4 fr=fireRamp(f*smoothstep(0.,.3,uAura),uE,uHot); c=mix(c,fr.rgb,fr.a*(1.-m)*.92); c+=uE*clamp(length(ga)*.9,0.,1.)*m*uAura*.6; }
           float mx_=max(c.r,max(c.g,c.b)); if(mx_>.78) c*=(.78+.3*(1.-exp(-(mx_-.78)*.9)))/mx_; gl_FragColor=vec4(c,1.); }` })), 0);
     this.hands = [0, 1].map(() => add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uP: { value: Array.from({ length: 21 }, () => V2()) }, uS: { value: .2 }, uT: { value: 0 }, uV: { value: 0 }, uE: { value: PAL.blue.clone() }, uHot: { value: PAL.blueHot.clone() } },
