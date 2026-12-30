@@ -71,6 +71,10 @@ export class Tracker {
     }
     this.expire(now);
   }
+  segmentStill(c) {
+    if (!this.seg) return null; let out = null; const k = document.createElement('canvas'); k.width = 256; k.height = 256; k.getContext('2d').drawImage(c, 0, 0, 256, 256);
+    this.seg.segmentForVideo(k, Math.max(performance.now(), (this.lastSeg || 0) + 1), r => { const m = r.confidenceMasks?.[r.confidenceMasks.length - 1]; if (m) out = { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height }; }); return out;
+  }
   get hasEyes() { return this.tick - this.eyeTick < 14; }
   expire(now) { for (const s of this.slots) { s.seen = now - s.last < 260; s.vis = lerp(s.vis, s.seen ? 1 : 0, .18); } }
   assign(lms, worlds, now, map) {

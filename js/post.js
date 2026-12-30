@@ -54,14 +54,14 @@ export class Post {
           vec3 paper=vec3(1.), ink=vec3(.02); if(uInk>1.5) c=mix(paper,ink,b); else c=mix(ink,paper,b);
           float mid=band(.24,l+g)*(1.-b); c=mix(c,uE,mid*(uInk>2.5?1.:.85)); }
         c=mix(c,uFlash.rgb,uFlash.a);
-        if(uO>.5){ vec4 o=texture2D(tO,uv); vec4 o2=texture2D(tO,uv+dir*uChroma*1.4); c=c*(1.-o.a)+o.rgb; c.r=mix(c.r,o2.r,step(.01,abs(o2.a-o.a))*min(1.,uChroma*30.)*o2.a); }
+        if(uO>.5){ vec4 o=texture2D(tO,vUv); c=c*(1.-o.a)+o.rgb; }
         c+=(hash(vUv*vec2(1921.,1083.)+fract(uT*7.))-.5)*uGrain;
         c*=step(uBars,vUv.y)*step(vUv.y,1.-uBars); c*=1.-uFade;
         gl_FragColor=vec4(c,1.);
       }`, this.u);
   }
   setSize(w, h) {
-    this.w = w; this.h = h; this.main.setSize(w, h); this.freeze.setSize(w, h); this.u.uA.value = w / h;
+    this.w = w; this.h = h; this.main.setSize(w, h); this.u.uA.value = w / h;
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
   }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
@@ -69,7 +69,7 @@ export class Post {
     const u = this.u; u.uShock.value.forEach(v => v.set(.5, .5, 0, 0)); u.uWarp.value.forEach(v => v.set(.5, .5, 1, 0)); u.uRad.value.set(.5, .5, 0); u.uChroma.value = 0; u.uFlash.value.set(1, 1, 1, 0);
     u.uInk.value = 0; u.uVig.value = .5; u.uBars.value = 0; u.uLines.value.set(.5, .5, 0, 1); u.uBloom.value = .55; u.uFade.value = 0; u.uO.value = 0; u.uGrain.value = .022;
   }
-  capture() { this.copy.uniforms.t.value = this.main.texture; this.pass(this.copy, this.freeze); }
+  capture() { this.freeze.setSize(this.w, this.h); this.copy.uniforms.t.value = this.main.texture; this.pass(this.copy, this.freeze); }
   finish(target = null) {
     const r = this.r, auto = r.autoClear; r.autoClear = false;
     let src = this.main;

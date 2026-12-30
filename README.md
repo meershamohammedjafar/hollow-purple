@@ -13,7 +13,7 @@ Everything happens to the person in front of the camera, live:
 | **Purple** | Bring your hands together | The two spiral, collapse, and become imaginary mass. Your eyes are already glowing |
 | **Release** | Fold index and middle fingers, then flick them open | The frame freezes and shatters into the finale. Stay folded to build up to 200% output |
 
-In the finale you are lifted out of your room and dropped onto a moonlit plain, still moving in real time and lit by your own technique. Infinity stops the first attack, your real eyes fill the screen as the Six Eyes, and Purple bores a clean hole through a colossus.
+The moment you release, your final pose is captured, cut out and relit inside a ruined street. A curse charges at your back and its hand stops at Infinity. Your own eyes light up as the Six Eyes. Blue and Red collapse into Purple in front of you, it tears the street open, and the curse is hollowed out where it stands.
 
 ![Purple goes straight through](docs/finale.jpg)
 
@@ -31,9 +31,13 @@ To put it online for free: repository **Settings → Pages → Deploy from a bra
 
 **Best results:** a computer with a graphics card, Chrome or Edge, light on your face, and enough distance that your hands and shoulders fit in view. No webcam? Press and hold to charge, let go to fire. Holding the mouse or space bar also helps a stage along if a pose will not register.
 
+## Your own audio
+
+"Use my own audio clip" on the title screen plays a sound file from your device over the finale and mixes the built-in sound underneath. It is timed for a clip that calls Blue at 0:01, Red at 0:04, merges at 0:11.5, releases at 0:16.5 and lands at 0:19. The file is never uploaded.
+
 ## Privacy
 
-The camera picture never leaves your device. Tracking runs in the browser, and there is no server. Recording is off unless you tick it, and the video stays in memory until you save it.
+The camera picture never leaves your device. Tracking runs in the browser, and there is no server. Recording is off unless you tick it, and the video stays in memory until you save it. An audio clip you add yourself is kept in your browser only.
 
 ## How it works
 
@@ -42,18 +46,27 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 | `js/hands.js` | Hand, body and iris tracking (MediaPipe), and the pose rules |
 | `js/plate.js` | Turns each webcam frame into a mirrored cut-out with glowing irises |
 | `js/stage.js` | The live part: five stages, hand fire, orbs, relighting your room |
-| `js/world.js` | The 3D world of the finale |
-| `js/cutscene.js` | The finale as a timeline. `CUT` holds every timing |
+| `js/hero.js` | Picks the sharpest frame of your final pose, cuts it out and gives it depth so it can be relit |
+| `js/finale.js` | The finale as a timeline. `CUT` holds every timing |
+| `film/` | The rendered shots of the curse and the street |
+| `tools/film/` | The curse, the street and the shots as code: sculpted, animated and ray traced in Blender (`bpy`) |
 | `js/post.js` | Space-bending lens, shockwaves, speed lines, impact frames, bloom |
-| `js/audio.js` | All sound, synthesised live. No samples |
+| `js/audio.js` | Plays the soundtrack in sync and lets the live sounds follow your hands |
+| `js/shelf.js` | Remembers the audio clip you add, in your browser only |
+| `sounds/` | The finale's soundtrack and every live sound |
+| `tools/sounds.py` | Builds those from the real recordings in `tools/raw/` |
 | `js/palette.js` | Every colour and name of the technique |
+
+To change a sound, edit `tools/sounds.py` and run it (needs Python with numpy and scipy, plus ffmpeg). If you retime the finale in `CUT`, change the same numbers there too.
 
 To preview any moment of the finale, open the browser console and run `hp.app.paused = true; hp.seek(13.3)`.
 
 ## Credits
 
-A fan-made, unofficial project. Limitless, Blue, Red, Hollow Purple, Infinity and the Six Eyes come from ***Jujutsu Kaisen* by Gege Akutami**. No official artwork, footage or audio is used: every visual and sound here is original and made in code.
+A fan-made, unofficial project. Limitless, Blue, Red, Hollow Purple, Infinity and the Six Eyes come from ***Jujutsu Kaisen* by Gege Akutami**. No official artwork, footage or audio is used: the visuals are original, and the soundtrack is an original mix built from freely licensed recordings.
 
-Built with [three.js](https://threejs.org) (MIT) and [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Licence texts are in `vendor/licenses`.
+Rendered with [Blender](https://www.blender.org). Built with [three.js](https://threejs.org) (MIT) and [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Licence texts are in `vendor/licenses`.
+
+The soundtrack includes recordings from "Oculus Audio Pack 01" by Oculus VR, LLC ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified, plus public-domain recordings. Full list in [`tools/raw/CREDITS.md`](tools/raw/CREDITS.md).
 
 **Contains bright flashes and screen shake.** "Reduce flashing" on the title screen tones them down.
