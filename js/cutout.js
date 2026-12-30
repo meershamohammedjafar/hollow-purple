@@ -10,6 +10,6 @@ export class Cutout {
   mask(canvas, points) {
     this.prime(); if (!this.w) return Promise.resolve(null);
     this.g.drawImage(canvas, 0, 0, N, N); const rgba = this.g.getImageData(0, 0, N, N).data, id = ++this.id;
-    return new Promise(done => { this.jobs.set(id, done); setTimeout(() => { if (this.jobs.delete(id)) done(null); }, 3000); this.w.postMessage({ id, rgba, points }, [rgba.buffer]); });
+    return new Promise(done => { this.jobs.set(id, done); setTimeout(() => { if (this.jobs.delete(id)) done(null); }, 2200); this.w.postMessage({ id, rgba, points }, [rgba.buffer]); });
   }
 }

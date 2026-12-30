@@ -24,20 +24,22 @@ export class Post {
     this.copy = mat(`varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,vUv); }`, { t: T() });
     const V4 = (x = 0, y = 0, z = 0, w = 0) => new THREE.Vector4(x, y, z, w);
     this.u = {
-      tS: T(), tB: T(), tO: T(), uO: { value: 0 }, uT: { value: 0 }, uA: { value: 1 },
+      tS: T(), tB: T(), tO: T(), tG: T(), uGuard: { value: new THREE.Vector3(0, 1, 1) }, uSafe: { value: V4() }, uO: { value: 0 }, uT: { value: 0 }, uA: { value: 1 },
       uShock: { value: [V4(), V4(), V4()] }, uWarp: { value: [V4(), V4(), V4()] }, uRad: { value: new THREE.Vector3() }, uChroma: { value: 0 },
       uFlash: { value: V4() }, uInk: { value: 0 }, uE: { value: new THREE.Color() }, uD: { value: new THREE.Color() },
       uVig: { value: .5 }, uGrain: { value: .05 }, uBars: { value: 0 }, uLines: { value: V4() }, uBloom: { value: .9 }, uFade: { value: 0 }
     };
     this.comp = mat(`
-      varying vec2 vUv; uniform sampler2D tS,tB,tO; uniform float uO,uT,uA,uChroma,uInk,uVig,uGrain,uBars,uBloom,uFade;
+      varying vec2 vUv; uniform sampler2D tS,tB,tO,tG; uniform vec3 uGuard; uniform vec4 uSafe; uniform float uO,uT,uA,uChroma,uInk,uVig,uGrain,uBars,uBloom,uFade;
       uniform vec4 uShock[3],uWarp[3],uFlash,uLines; uniform vec3 uRad,uE,uD;
       ${NOISE}
+      float shield(vec2 p){ float a=uGuard.x>0.?uGuard.x*texture2D(tG,.5-(p-.5)*uGuard.yz).r:0.; if(uSafe.w>0.) a=max(a,uSafe.w*(1.-smoothstep(.55,1.5,length((p-uSafe.xy)*vec2(uA,1.))/uSafe.z))); return a; }
       vec3 S(vec2 u){ u=clamp(u,.001,.999); return texture2D(tS,u).rgb+texture2D(tB,u).rgb*uBloom*.55; }
       void main(){
-        vec2 uv=vUv; float ring=0.;
+        vec2 uv=vUv; float ring=0.; vec2 mv=vec2(0.);
         for(int i=0;i<3;i++){ vec4 w=uWarp[i]; if(w.w==0.) continue; vec2 d=(vUv-w.xy)*vec2(uA,1.); float l=length(d)/w.z;
-          float k=w.w*exp(-l*l); float an=k*.7*step(0.,w.w); mat2 r=mat2(cos(an),-sin(an),sin(an),cos(an)); uv+=(r*d*(1.+k)-d)/vec2(uA,1.); }
+          float k=w.w*exp(-l*l); float an=k*.7*step(0.,w.w); mat2 r=mat2(cos(an),-sin(an),sin(an),cos(an)); mv+=(r*d*(1.+k)-d)/vec2(uA,1.); }
+        if(dot(mv,mv)>0.){ mv*=1.-shield(vUv); for(int i=0;i<5;i++){ vec2 q=vUv+mv, o=max(-q,q-1.); mv*=1.-.6*max(shield(q),smoothstep(-.01,.05,max(o.x,o.y))); } uv+=mv; }
         for(int i=0;i<3;i++){ vec4 s=uShock[i]; if(s.w<=0.) continue; vec2 d=(vUv-s.xy)*vec2(uA,1.); float l=length(d);
           float w=.05+s.z*.1; float k=smoothstep(w,0.,abs(l-s.z)); uv-=normalize(d+1e-5)/vec2(uA,1.)*k*s.w*.09; ring+=k*k*s.w; }
         vec3 c=vec3(0.); vec2 dir=uv-uRad.xy;
@@ -47,7 +49,7 @@ export class Post {
         c+=uE*ring*.35;
         if(uLines.z>.001){ vec2 d=(vUv-uLines.xy)*vec2(uA,1.); float a=atan(d.y,d.x), l=length(d), st=floor(uT*12.);
           float n=vn(vec2(a*34.,st*7.3))*.65+vn(vec2(a*90.,st*3.1))*.45; float m=band(.74-uLines.z*.12,n)*smoothstep(.34-.1*uLines.z,.95,l+vn(vec2(a*20.,st))*.22);
-          c=mix(c,uLines.w>.5?vec3(1.05):uD*.12,m*uLines.z); }
+          c=mix(c,uLines.w>.5?vec3(1.05):uD*.12,m*uLines.z*(1.-.9*shield(vUv))); }
         float h=max(c.r,max(c.g,c.b)); c+=max(0.,h-1.)*.22; vec3 x=max(vec3(0.),c-.72); c=min(c,.72)+.28*(1.-exp(-x/.28));
         float vg=dot((vUv-.5)*vec2(1.1,1.),(vUv-.5)*vec2(1.1,1.)); c*=1.-uVig*smoothstep(.08,.55,vg);
         if(uInk>.5){ float l=lum(c); float g=(vn(vUv*vec2(uA,1.)*420.)-.5)*.12; float b=band(.42,l+g);
@@ -60,14 +62,20 @@ export class Post {
         gl_FragColor=vec4(c,1.);
       }`, this.u);
   }
-  setSize(w, h) {
+  present() {
+    const u = this.u, on = u.uO.value; u.uO.value = 0; this.pass(this.comp, this.low); u.uO.value = on;
+    this.last ||= mat(`varying vec2 vUv; uniform sampler2D t,tO; uniform float uO,uBars,uFade; void main(){ vec3 c=texture2D(t,vUv).rgb; if(uO>.5){ vec4 o=texture2D(tO,vUv)*step(uBars,vUv.y)*step(vUv.y,1.-uBars)*(1.-uFade); c=c*(1.-o.a)+o.rgb; } gl_FragColor=vec4(c,1.); }`, { t: T(), tO: u.tO, uO: u.uO, uBars: u.uBars, uFade: u.uFade });
+    this.last.uniforms.t.value = this.low.texture; this.pass(this.last, null);
+  }
+  setSize(w, h, scaled = false) {
+    this.scaled = scaled; if (scaled) (this.low ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthBuffer: false })).setSize(w, h);
     this.w = w; this.h = h; this.main.setSize(w, h); this.u.uA.value = w / h;
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
   }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
   reset() {
     const u = this.u; u.uShock.value.forEach(v => v.set(.5, .5, 0, 0)); u.uWarp.value.forEach(v => v.set(.5, .5, 1, 0)); u.uRad.value.set(.5, .5, 0); u.uChroma.value = 0; u.uFlash.value.set(1, 1, 1, 0);
-    u.uInk.value = 0; u.uVig.value = .5; u.uBars.value = 0; u.uLines.value.set(.5, .5, 0, 1); u.uBloom.value = .55; u.uFade.value = 0; u.uO.value = 0; u.uGrain.value = .022;
+    u.uInk.value = 0; u.uVig.value = .5; u.uBars.value = 0; u.uLines.value.set(.5, .5, 0, 1); u.uBloom.value = .55; u.uFade.value = 0; u.uO.value = 0; u.uGuard.value.x = u.uSafe.value.w = 0; u.uGrain.value = .022;
   }
   capture() { this.freeze.setSize(this.w, this.h); this.copy.uniforms.t.value = this.main.texture; this.pass(this.copy, this.freeze); }
   finish(target = null) {
@@ -75,7 +83,7 @@ export class Post {
     let src = this.main;
     this.mips.forEach((m, i) => { const u = this.down.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.k.value = i ? 0 : 1.2; this.pass(this.down, m); src = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const u = this.up.uniforms, s = this.mips[i]; u.t.value = s.texture; u.px.value.set(1 / s.width, 1 / s.height); this.pass(this.up, this.mips[i - 1]); }
-    this.u.tS.value = this.main.texture; this.u.tB.value = this.mips[0].texture; this.pass(this.comp, target);
+    this.u.tS.value = this.main.texture; this.u.tB.value = this.mips[0].texture; if (this.scaled && !target) this.present(); else this.pass(this.comp, target);
     r.setRenderTarget(null); r.autoClear = auto;
   }
 }

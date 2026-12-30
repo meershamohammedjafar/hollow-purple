@@ -21,9 +21,10 @@ const app = { mode: 'title', cam: false, hold: false, quality: 1, video: null, t
 
 function resize() {
   if (app.rec) { app.late = true; return; } app.late = false;
-  const w = innerWidth, h = innerHeight, H = Math.min(1080, h * Math.min(2, devicePixelRatio || 1)) * app.quality, W = Math.round(H * w / h), hh = Math.round(H);
-  renderer.setSize(W, hh, false); post.setSize(W, hh); stage.resize(W, hh); cut.resize(W, hh);
+  const w = innerWidth, h = innerHeight, H = Math.min(1080, h * Math.min(2, devicePixelRatio || 1)); app.W = Math.round(H * w / h); app.H = Math.round(H);
+  renderer.setSize(app.W, app.H, false); detail(app.quality);
 }
+function detail(q) { app.quality = q; const w = Math.round(app.W * q), h = Math.round(app.H * q); post.setSize(w, h, q < 1); stage.resize(w, h); cut.resize(w, h); }
 addEventListener('resize', resize); resize();
 const show = id => { for (const k of ['title', 'hud', 'end']) $(k).hidden = k !== id; $('bar').hidden = id === 'title'; };
 
@@ -100,19 +101,33 @@ $('save').onclick = () => {
 };
 
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
-let last = performance.now(), slow = 0, frames = 0;
+let last = performance.now();
+const P = { key: '', ms: [], sum: 0, wait: 0, from: null, hold: false, quick: 0, top: 1, vain: 0, test: 0, low: .5, tried: false };
+function pace(raw) {
+  const key = app.mode === 'stage' ? `${app.run}.${stage.step}` : `${app.run}.cut`;
+  if (key !== P.key) { if (key.split('.')[0] !== P.key.split('.')[0]) P.top = 1, P.vain = 0, P.tried = false; Object.assign(P, { key, ms: [], sum: 0, from: null, hold: P.vain > 1, quick: 0, test: 0, wait: app.mode === 'stage' && stage.step === STEP.BLUE ? 1.5 : .3 }); }
+  if (P.wait > 0) { P.wait -= raw; return; }
+  P.ms.push(raw * 1000); P.sum += raw; if (P.sum < .8 || P.ms.length < 7) return; const ms = P.ms.sort((a, b) => a - b)[P.ms.length >> 1], q = app.quality; P.ms = []; P.sum = 0; if (P.hold) return;
+  if (P.test) { if (ms * .94 > P.test) detail(P.low); else P.vain = 2; P.test = 0; P.hold = true; return; }
+  if (ms > 24) {
+    P.quick = 0; if (P.rose) { P.top = P.rose; P.rose = 0; }
+    if (q > .55) { P.from ||= { ms, q }; detail(Math.max(.5, q * .8)); } else if (P.from && ms > P.from.ms * .94) { detail(P.from.q); P.hold = true; P.vain++; } else if (!P.from && !P.tried) { P.tried = true; P.test = ms; P.low = q; detail(.8); }
+  } else {
+    P.from = null; P.rose = 0; if (ms < 18 && q < P.top && ++P.quick >= 4) { P.quick = 0; P.rose = q; detail(Math.min(P.top, q / .8)); }
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame); if (app.paused) { last = now; return; } const raw = (now - last) / 1000; last = now; step(Math.min(app.mode === 'cut' ? .25 : .1, raw), now);
-  if (raw < .25) { slow += raw; if (++frames === 90) { const ms = slow / 90 * 1000; if (ms > 27 && app.quality > .5 && !app.rec) { app.quality = Math.max(.5, app.quality * .82); resize(); } slow = frames = 0; } }
+  if (raw < .25 && (app.mode === 'stage' || app.mode === 'cut')) pace(raw);
 }
 function step(dt, now) {
   app.t += dt; const live = app.cam && app.video && app.mode === 'stage';
-  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && now - (app.shot || 0) > 90) { app.shot = now; hero.shoot(app.video, tracker); } }
+  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && now - (app.shot || 0) > 170) { app.shot = now; hero.shoot(app.video, tracker); } }
   if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold') && now - app.shot > 33) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker); app.video.pause(); } }
   if (app.mode === 'title') { if (cut.poster) cut.title(dt); }
   else if (app.mode === 'stage') {
     const sd = Math.min(dt, .05); let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);
-    if (app.cam) stage.draw(sd, tracker.slots); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
+    if (app.cam) stage.draw(sd, tracker.slots, true, tracker.hasEyes ? tracker.eyes : null); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
     hud(); if (ev === 'fire') fire();
   } else if (app.mode === 'cut') { if (!cut.update(dt)) toEnd(); } else if (app.mode === 'end') cut.apply(CUT.total, dt);
 }

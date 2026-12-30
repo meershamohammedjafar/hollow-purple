@@ -16,15 +16,15 @@ export class Streaks {
     g.instanceCount = max;
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-      uniforms: { uE: { value: new THREE.Color() }, uHot: { value: new THREE.Color() }, uStretch: { value: .035 }, uGain: { value: 1 } },
-      vertexShader: `attribute vec3 iP,iV; attribute vec4 iD; varying vec2 q; varying vec2 k; uniform float uStretch;
+      uniforms: { uE: { value: new THREE.Color() }, uHot: { value: new THREE.Color() }, uStretch: { value: .035 }, uGain: { value: 1 }, uClear: { value: [new THREE.Vector4(), new THREE.Vector4()] } },
+      vertexShader: `attribute vec3 iP,iV; attribute vec4 iD; varying vec2 q; varying vec2 k; varying vec2 wp; uniform float uStretch;
         void main(){ q=position.xy; float a=iD.y>0.?clamp(iD.x/iD.y,0.,1.):0.; k=vec2(a,iD.w);
           vec4 c=viewMatrix*vec4(iP,1.); vec3 v=(viewMatrix*vec4(iV,0.)).xyz; float sp=length(v.xy); vec2 d=sp>1e-4?v.xy/sp:vec2(0.,1.);
           float w=iD.z*sqrt(a)*step(.0001,a); float l=w+sp*uStretch*step(.0001,a);
-          c.xy+=d*q.x*l+vec2(-d.y,d.x)*q.y*w; gl_Position=projectionMatrix*c; }`,
-      fragmentShader: `varying vec2 q; varying vec2 k; uniform vec3 uE,uHot; uniform float uGain;
-        void main(){ float s=(1.-abs(q.y))*(1.-q.x*q.x); s=smoothstep(.05,.5,s); if(k.x<=0.) discard;
-          gl_FragColor=vec4(mix(uE*1.3,uHot*2.4,k.y)*s*min(1.,k.x*2.5)*uGain,1.); }`
+          c.xy+=d*q.x*l+vec2(-d.y,d.x)*q.y*w; wp=c.xy; gl_Position=projectionMatrix*c; }`,
+      fragmentShader: `varying vec2 q; varying vec2 k; varying vec2 wp; uniform vec3 uE,uHot; uniform vec4 uClear[2]; uniform float uGain;
+        void main(){ float cl=1.; for(int i=0;i<2;i++) if(uClear[i].z>0.) cl*=1.-uClear[i].w*(1.-smoothstep(.55,1.15,length(wp-uClear[i].xy)/uClear[i].z)); float s=(1.-abs(q.y))*(1.-q.x*q.x); s=smoothstep(.05,.5,s); if(k.x<=0.) discard;
+          gl_FragColor=vec4(mix(uE*1.3,uHot*2.4,k.y)*s*min(1.,k.x*2.5)*uGain*cl,1.); }`
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false;
   }

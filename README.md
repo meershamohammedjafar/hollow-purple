@@ -44,6 +44,7 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 | File | Job |
 |---|---|
 | `js/hands.js` | Hand, body and iris tracking (MediaPipe), and the pose rules |
+| `js/engine.js` | Runs the tracking models, in a background thread so drawing stays smooth |
 | `js/cutout.js` | Separates you from chairs, sofas and the room in the final pose, on your device (LiteRT) |
 | `js/plate.js` | Turns each webcam frame into a mirrored cut-out with glowing irises |
 | `js/stage.js` | The live part: five stages, hand fire, orbs, relighting your room |

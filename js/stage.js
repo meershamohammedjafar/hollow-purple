@@ -20,7 +20,7 @@ export class Stage {
         void main(){ vec2 w=(vUv-.5)*vec2(uA,1.)*2.2; vec2 u=map(w); vec4 s=texture2D(tP,u); vec3 c=s.rgb; float m=s.a, l=lum(c);
           vec2 e=vec2(.006,0.)/uScale; vec2 g=vec2(lum(texture2D(tP,u+e).rgb)-lum(texture2D(tP,u-e).rgb),lum(texture2D(tP,u+e.yx*vec2(1.,1.)).rgb)-lum(texture2D(tP,u-e.yx).rgb));
           vec2 ga=vec2(texture2D(tP,u+e*2.).a-texture2D(tP,u-e*2.).a,texture2D(tP,u+e.yx*2.).a-texture2D(tP,u-e.yx*2.).a);
-          vec3 base=c; c=mix(vec3(l),c,1.-.35*uPow)*(1.-uPow*.68)*mix(vec3(1.),vec3(.8,.88,1.12),uPow);
+          vec3 base=c; c=mix(vec3(l),c,1.-.35*uPow)*(1.-uPow*mix(.68,.40,m))*mix(vec3(1.),vec3(.8,.88,1.12),uPow);
           vec3 night=mix(vec3(.02,.03,.07),vec3(.07,.05,.16),fbm(w*1.6+uT*.05)); float st=step(.9975,hash(floor(w*210.))); night+=st*(.4+.6*hash(floor(w*210.)+floor(uT*3.)))*.9; c=mix(c,night,uVoid*(1.-m));
           for(int i=0;i<3;i++){ vec2 d=uLP[i]-w; float q=length(d); float at=uLI[i]/(1.+q*q*5.); vec2 dir=d/(q+.001);
             c+=uLC[i]*at*(base*.85+.025)*(.55+clamp(dot(-g,dir)*5.,-.35,1.2))*mix(1.-uVoid*.8,1.,m); c+=mix(uLC[i],vec3(1.),.2)*at*max(0.,dot(-ga,dir))*.7*m; }
@@ -38,7 +38,7 @@ export class Stage {
     this.orbs = [0, 1, 2].map(i => add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: UV_VS, fragmentShader: ORB_FS,
       uniforms: { uT: { value: 0 }, uE: { value: [PAL.blue, PAL.red, PAL.purple][i] }, uHot: { value: [PAL.blueHot, PAL.redHot, PAL.purpleHot][i] }, uMode: { value: i }, uHeat: { value: 1 }, uSeed: { value: i * 3.7 } } })), 5));
     const tint = (s, e, h) => { s.mat.uniforms.uE.value = e; s.mat.uniforms.uHot.value = h; s.mat.uniforms.uStretch.value = .05; add(s.mesh, 4); return s; };
-    this.sB = tint(new Streaks(500), PAL.blue, PAL.blueHot); this.sR = tint(new Streaks(500), PAL.red, PAL.redHot); this.sP = tint(new Streaks(700), PAL.purple, PAL.purpleHot); this.bolts = tint2(new Bolts(2400), add);
+    this.sB = tint(new Streaks(500), PAL.blue, PAL.blueHot); this.sR = tint(new Streaks(500), PAL.red, PAL.redHot); this.sP = tint(new Streaks(700), PAL.purple, PAL.purpleHot); this.bolts = tint2(new Bolts(2400), add); this.clear = [new THREE.Vector4(), new THREE.Vector4()]; for (const s of [this.sB, this.sR, this.sP]) s.mat.uniforms.uClear.value = this.clear;
     function tint2(b, add) { b.mat.uniforms.uE.value = PAL.purple; b.mat.uniforms.uHot.value = PAL.purpleHot; add(b.mesh, 6); return b; }
     this.reset();
   }
@@ -48,7 +48,7 @@ export class Stage {
 
   think(dt, hands) {
     const t = this.t, H = hands.filter(h => h.seen), up = h => h.palm.y > -.92; let ev = null; const near = (v, p, k) => { v.x = damp(v.x, p.x, k, dt); v.y = damp(v.y, p.y, k, dt); };
-    this.active = false; let v = H.length ? -1 : 0; for (const h of H) if (h.last !== h.pt) { v = Math.max(v, h.last - h.pt < 200 ? Math.hypot(h.palm.x - h.px, h.palm.y - h.py) / (h.last - h.pt) * 1000 : 0); h.px = h.palm.x; h.py = h.palm.y; h.pt = h.last; } if (v >= 0) this.vel = v; this.speed = damp(this.speed, clamp((this.vel - .8) / 3.2), this.vel > .8 ? 14 : 6, dt);
+    this.active = false; let v = H.length ? -1 : 0; for (const h of H) if (h.last !== h.pt) { v = Math.max(v, h.last - h.pt < 450 ? Math.hypot(h.palm.x - h.px, h.palm.y - h.py) / (h.last - h.pt) * 1000 : 0); h.px = h.palm.x; h.py = h.palm.y; h.pt = h.last; } if (v >= 0) this.vel = v; this.speed = damp(this.speed, clamp((this.vel - .8) / 3.2), this.vel > .8 ? 14 : 6, dt);
     if (this.step === STEP.BLUE) {
       const h = H.find(h => POSE.open(h) && up(h) && (this.blueHand < 0 || h.id === this.blueHand || H.length < 2)) || H.find(h => POSE.open(h) && up(h));
       if (h) { if (this.b === 0) { this.pb.set(h.above.x, h.above.y); this.cue(0); } this.blueHand = h.id; this.b += dt / 1.65; this.active = true; } else this.b = Math.max(0, this.b - dt * .5);
@@ -88,8 +88,11 @@ export class Stage {
   }
   fire() { this.step = STEP.FIRED; return 'fire'; }
 
-  draw(dt, hands, hasCam = true) {
-    this.t += dt; this.pulse += dt; this.pulseR += dt; const t = this.t, u = this.post.u, { b, r, m, h } = this; this.post.reset(); const calm = this.calm ? .3 : 1;
+  draw(dt, hands, hasCam = true, eyes = null) {
+    const G = this.post.u, sc = this.bgU.uScale.value, [face, fist] = this.clear;
+    if (eyes) { const a = this.map(eyes[0].x, eyes[0].y), b = this.map(eyes[1].x, eyes[1].y), g = Math.hypot(a.x - b.x, a.y - b.y); face.set((a.x + b.x) / 2, (a.y + b.y) / 2 - g * .35, Math.max(.16, g * 2.1), damp(face.w, .92, 6, dt)); } else face.w = damp(face.w, 0, 3, dt);
+    const hold = this.step >= STEP.PREPARE && hands[this.foldHand]?.seen ? hands[this.foldHand] : null; if (hold) fist.set(hold.palm.x, hold.palm.y, hold.size * 1.5, damp(fist.w, .85, 6, dt)); else fist.w = damp(fist.w, 0, 4, dt);
+    this.t += dt; this.pulse += dt; this.pulseR += dt; const t = this.t, u = this.post.u, { b, r, m, h } = this; this.post.reset(); if (this.plate.hasMask && this.plate.guard) { G.tG.value = this.plate.guard; G.uGuard.value.set(.94, this.asp / sc.x, 1 / sc.y); } const calm = this.calm ? .3 : 1;
     const done = this.step >= STEP.PREPARE ? 1 : 0, pw = clamp(b * .3 + r * .25 + m * .3 + clamp(h) * .15); this.pow = damp(this.pow, pw, 4, dt);
     const U = this.bgU; U.uT.value = t; U.tP.value = this.plate.texture; U.uPow.value = this.pow; this.void = damp(this.void || 0, done ? .8 : m * .35, 3, dt); U.uVoid.value = this.plate.hasMask ? this.void : 0; this.au = damp(this.au || 0, done ? .4 + .35 * clamp(h) + (this.output - 1) * .4 : m * .4, 4, dt); U.uAura.value = this.plate.hasMask ? this.au : 0;
     hands.forEach((q, i) => { const o = this.hands[i], mu = o.material.uniforms; o.visible = q.vis > .02 && !!q.pts; if (!o.visible) return; q.pts.forEach((p, k) => mu.uP.value[k].set(p.x, p.y)); const s = q.size; mu.uS.value = s; mu.uT.value = t + i * 7; mu.uV.value = q.vis * (.35 + .65 * this.pow + (this.active ? .25 : 0));
@@ -104,13 +107,13 @@ export class Stage {
     if (r > .3 && !done && this.step >= STEP.RED) { const k = (t * 1.4) % 1; S[2].set(rx, ry, k * .4, .3 * r * (1 - k)); }
     if (dt > 0) {
       const ring = (st, p, n, out, sp) => { for (let i = Math.random(); i < n; i++) { const a = rnd(6.28); if (out) { const v = rnd(1.2, 3.4); st.emit(p.x + Math.cos(a) * .06, p.y + Math.sin(a) * .06, 0, Math.cos(a) * v, Math.sin(a) * v, 0, rnd(.18, .5), rnd(.003, .008)); } else { const d = rnd(.45, 1.3), life = rnd(.35, .6), v = d / life * .92; st.emit(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 0, -Math.cos(a) * v - Math.sin(a) * v * sp, -Math.sin(a) * v + Math.cos(a) * v * sp, 0, life, rnd(.003, .008)); } } };
-      const f = dt * 60; if (!done) { ring(this.sB, pb, 5 * b * f, false, .35); ring(this.sR, pr, 5 * r * f, true); } else { ring(this.sP, this.pp, (4 + 5 * clamp(h)) * f, false, .8); if (this.pulse < .12) ring(this.sP, this.pp, 40, true); }
+      const f = dt * 60; if (!done) { ring(this.sB, pb, 5 * b * f, false, .35); ring(this.sR, pr, 5 * r * f, true); } else { ring(this.sP, this.pp, (3 + 2.5 * clamp(h)) * f, false, .8); if (this.pulse < .12) ring(this.sP, this.pp, 40, true); }
       if (this.pulseR < .1) ring(this.sR, pr, 30, true);
       const pull = p => (i, P, V, dt) => { const dx = p.x - P[i], dy = p.y - P[i + 1], d = Math.hypot(dx, dy); if (d < .06) return false; V[i] += dx / d * 5 * dt; V[i + 1] += dy / d * 5 * dt; }; this.sB.update(dt, pull(pb)); this.sR.update(dt, null, 1.5); this.sP.update(dt, this.pulse > .3 ? pull(this.pp) : null, this.pulse > .3 ? 0 : 1);
     }
     const B = this.bolts; if ((this.bt = (this.bt || 0) + dt) > .05) { this.bt = 0; B.begin(); if (!done && b >= 1 && r > .2 && (this.step === STEP.COMBINE)) { const near = 1 - clamp((pb.distanceTo(pr) - .3) / 1.6); for (let i = 0; i < 1 + near * 2; i++) B.bolt(pb.x, pb.y, pr.x, pr.y, 0, .006 + .008 * near, .13, .35 + .65 * near); }
       if (done) for (const q of hands) if (q.seen && q.pts) for (const k of [8, 12, 4]) if (Math.random() < .3 + .5 * clamp(h)) B.bolt(q.pts[k].x, q.pts[k].y, this.pp.x, this.pp.y, 0, .005, .16, .8); B.end(); }
-    const mx = clamp(m * (1 - done) + (done ? .35 + .4 * clamp(h) + (this.output - 1) * .5 : 0)); const [cx, cy] = done ? [px, py] : [(bx + rx) / 2, (by + ry) / 2]; u.uRad.value.set(cx, cy, .018 * mx); u.uChroma.value = .0008 * this.pow + .0014 * mx; u.uLines.value.set(cx, cy, done ? .10 * clamp(h) + .35 * (this.output - 1) : 0, 1); u.uVig.value = .15 + .45 * this.pow; u.uBloom.value = .4 + .15 * this.pow;
+    const mx = clamp(m * (1 - done) + (done ? .35 + .4 * clamp(h) + (this.output - 1) * .5 : 0)); const [cx, cy] = done ? [px, py] : [(bx + rx) / 2, (by + ry) / 2]; u.uRad.value.set(cx, cy, .018 * mx); u.uChroma.value = .0008 * this.pow + .0014 * mx; u.uLines.value.set(cx, cy, done ? .06 * clamp(h) + .20 * (this.output - 1) : 0, 1); u.uVig.value = .15 + .45 * this.pow; u.uBloom.value = .4 + .15 * this.pow;
     const j = calm * .012 * (mx * mx + Math.exp(-this.pulseR * 6) * (this.step >= 2 && !done ? 1.5 : 0) + (done ? Math.exp(-this.pulse * 4) * 2 : 0)); this.cam.position.set(rnd(-j, j), rnd(-j, j), 1); this.plate.eyePower = damp(this.plate.eyePower, clamp((b + r) * .3 + m * .4), 3, dt);
     this.gl.setRenderTarget(this.post.main); this.gl.render(this.scene, this.cam); this.post.finish(null);
   }

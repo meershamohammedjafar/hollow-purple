@@ -1,13 +1,7 @@
 import { clamp, lerp } from './util.js';
+import { Engine } from './engine.js';
 
 const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18], MCPS = [5, 9, 13, 17];
-
-async function fetchBytes(url, onBytes) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const reader = r.body.getReader(), parts = []; let n = 0;
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onBytes(value.length); }
-  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
-}
 
 export function fingerExt(w, i) {
   const m = w[MCPS[i]], p = w[PIPS[i]], t = w[TIPS[i]];
@@ -20,63 +14,43 @@ export class Tracker {
   constructor() {
     this.slots = [0, 1].map(id => ({ id, seen: false, last: -1e9, pts: null, ext: [0, 0, 0, 0], palm: { x: 0, y: 0 }, tip: { x: 0, y: 0 }, above: { x: 0, y: 0 }, size: .2, vis: 0 }));
     this.mask = null; this.maskW = 0; this.maskH = 0; this.maskVersion = 0; this.tick = 0; this.lastTime = -1;
-    this.eyes = [0, 1].map(() => ({ x: .5, y: .4, r: .01, up: .39, lo: .41 })); this.eyeT = -1e9; this.eyeTick = -99; this.eyesLive = false;
-    this.small = document.createElement('canvas'); this.small.width = 256; this.small.height = 144; this.sctx = this.small.getContext('2d', { willReadFrequently: false });
+    this.eyes = [0, 1].map(() => ({ x: .5, y: .4, r: .01, up: .39, lo: .41 })); this.eyeT = -1e9; this.eyesLive = false;
+    this.busy = false; this.jobs = new Map(); this.id = 0;
   }
   async load(onProgress = () => {}) {
-    const total = 14.75e6 + 7.82e6 + .25e6 + 3.76e6; let got = 0; const add = n => { got += n; onProgress(Math.min(.97, got / total)); };
-    const base = new URL('../', import.meta.url).href;
-    const [mod, wasm, hand, seg, face] = await Promise.all([
-      import('../vendor/vision_bundle.mjs'), fetchBytes(base + 'vendor/vision_wasm_internal.wasm', add),
-      fetchBytes(base + 'models/hand_landmarker.task', add), fetchBytes(base + 'models/selfie.tflite', add), fetchBytes(base + 'models/face_landmarker.task', add)]);
-    let wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
-    try { await (await fetch(wasmBinaryPath)).body?.cancel(); } catch { wasmBinaryPath = base + 'vendor/vision_wasm_internal.wasm'; }
-    const files = { wasmLoaderPath: base + 'vendor/vision_wasm_internal.js', wasmBinaryPath };
-    const make = async delegate => {
-      const h = await mod.HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: hand.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 });
-      let s = null;
-      try { s = await mod.ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetBuffer: seg.slice(), delegate }, runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false }); }
-      catch (e) { console.warn('Body mask unavailable, continuing without the aura on your body', e); }
-      let f = null;
-      try { f = await mod.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: face.slice(), delegate }, runningMode: 'VIDEO', numFaces: 1 }); }
-      catch (e) { console.warn('Eye tracking unavailable', e); }
-      return [h, s, f];
-    };
-    try { [this.hand, this.seg, this.face] = await make('GPU'); this.delegate = 'GPU'; }
-    catch (e) { console.warn('GPU tracking unavailable, using CPU', e); [this.hand, this.seg, this.face] = await make('CPU'); this.delegate = 'CPU'; }
-    onProgress(1);
+    try { await this.remote(onProgress); }
+    catch (e) { await this.local(e, onProgress); }
+    this.hand = true;
   }
+  async local(why, onProgress) { console.warn('Tracking on the main thread', why); this.drop(); const e = new Engine(); await e.load(onProgress); e.loadPose(); this.delegate = e.delegate; this.engine = e; }
+  async remote(onProgress) {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') throw new Error('No worker canvas');
+    const ua = navigator.userAgent, old = /Safari/.test(ua) && !/Chrome/.test(ua) && !(+(ua.match(/Version\/(\d+).*Safari/) || [])[1] >= 17); if (old || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) throw new Error('No worker tracking here');
+    const w = this.worker = new Worker(new URL('./track-worker.js', import.meta.url));
+    w.onmessage = ({ data }) => { if (data.progress !== undefined) return onProgress(data.progress); const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) j?.no(new Error(data.error)); else j?.ok(data.out); };
+    w.onerror = e => { e.preventDefault?.(); this.jobs.forEach(j => j.no(new Error(e.message || 'Tracking worker failed'))); this.jobs.clear(); };
+    this.delegate = (await this.ask('load')).delegate;
+  }
+  drop() { this.worker?.terminate(); this.worker = null; this.jobs.clear(); }
+  ask(kind, frame, now, aspect) { return new Promise((ok, no) => { const id = ++this.id; this.jobs.set(id, { ok, no }); if (frame) setTimeout(() => { if (this.jobs.delete(id)) no(new Error('Tracking timed out')); }, kind === 'track' ? 6000 : 15000); this.worker.postMessage({ id, kind, frame, now, aspect }, frame ? [frame] : []); }); }
   update(video, now, map) {
-    if (!this.hand || video.readyState < 2 || video.currentTime === this.lastTime) return this.expire(now);
-    this.lastTime = video.currentTime; this.tick++;
-    const res = this.hand.detectForVideo(video, now);
-    this.assign(res.landmarks || [], res.worldLandmarks || [], now, map);
-    if (this.seg && this.tick % 2 === 0) {
-      this.sctx.drawImage(video, 0, 0, 256, 144);
-      this.seg.segmentForVideo(this.small, now, r => {
-        const m = r.confidenceMasks?.[r.confidenceMasks.length - 1]; if (!m) return;
-        const f = m.getAsFloat32Array();
-        if (!this.mask || this.mask.length !== f.length) { this.mask = new Uint8Array(f.length); this.maskW = m.width; this.maskH = m.height; }
-        for (let i = 0; i < f.length; i++) this.mask[i] = this.mask[i] * .45 + f[i] * 255 * .55;
-        this.maskVersion++;
-      });
-    }
-    if (this.face && (this.tick % 2 === 1 || this.eyesLive)) {
-      const f = this.face.detectForVideo(video, now).faceLandmarks?.[0];
-      if (f) {
-        const A = video.videoWidth / video.videoHeight || 1.78, eye = (c, a, b, up, lo) => ({ x: f[c].x, y: f[c].y, r: Math.hypot(f[a].x - f[b].x, (f[a].y - f[b].y) / A) / 2, up: f[up].y, lo: f[lo].y });
-        const n = [eye(468, 469, 471, 159, 145), eye(473, 474, 476, 386, 374)], k = now - this.eyeT > 500 ? 1 : .6;
-        n.forEach((e, i) => { const o = this.eyes[i]; for (const q in e) o[q] = lerp(o[q], e[q], k); }); this.eyeT = now; this.eyeTick = this.tick;
-      }
-    }
-    this.expire(now);
+    this.expire(now); if (!this.hand || this.busy || video.readyState < 2 || video.currentTime === this.lastTime) return;
+    this.lastTime = video.currentTime; const A = video.videoWidth / video.videoHeight || 1.78;
+    if (this.engine) { this.engine.eyesLive = this.eyesLive; this.take(this.engine.track(video, now, A), performance.now(), map); return; }
+    if (!this.worker) return; this.busy = true; const w = Math.min(960, video.videoWidth);
+    createImageBitmap(video, { resizeWidth: w, resizeHeight: Math.round(w / A), resizeQuality: 'low' }).then(f => this.ask('track', f, now, A)).then(r => { this.fails = 0; this.take(r, performance.now(), map); }, e => { this.fails = (this.fails || 0) + 1; if (this.fails >= 3) return this.local(e); }).finally(() => { this.busy = false; });
   }
-  segmentStill(c) {
-    if (!this.seg) return null; let out = null; const k = document.createElement('canvas'); k.width = 256; k.height = 256; k.getContext('2d').drawImage(c, 0, 0, 256, 256);
-    this.seg.segmentForVideo(k, Math.max(performance.now(), (this.lastSeg || 0) + 1), r => { const m = r.confidenceMasks?.[r.confidenceMasks.length - 1]; if (m) out = { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height }; }); return out;
+  take(r, now, map) {
+    const d = now - (this.at || 0); this.at = now; if (d < 1000) this.gap = this.gap ? lerp(this.gap, d, .3) : d; this.tick++; this.assign(r.hands, r.worlds, now, map);
+    if (r.mask) { this.mask = r.mask.data; this.maskW = r.mask.w; this.maskH = r.mask.h; this.maskVersion++; }
+    if (r.eyes) { const k = now - this.eyeT > 500 ? 1 : .6; r.eyes.forEach((e, i) => { const o = this.eyes[i]; for (const q in e) o[q] = lerp(o[q], e[q], k); }); this.eyeT = now; }
   }
-  get hasEyes() { return this.tick - this.eyeTick < 14; }
-  expire(now) { for (const s of this.slots) { s.seen = now - s.last < 260; s.vis = lerp(s.vis, s.seen ? 1 : 0, .18); } }
+  async still(c) {
+    const A = c.width / c.height; if (this.engine) return this.engine.still(c, performance.now(), A); if (!this.worker) return null;
+    return this.ask('still', await createImageBitmap(c), performance.now(), A);
+  }
+  get hasEyes() { return performance.now() - this.eyeT < clamp((this.gap || 0) * 4.5, 600, 1500); }
+  expire(now) { const w = clamp((this.gap || 0) * 2.2, 260, 900); for (const s of this.slots) { s.seen = now - s.last < w; s.vis = lerp(s.vis, s.seen ? 1 : 0, .18); } }
   assign(lms, worlds, now, map) {
     const found = lms.map((l, i) => {
       const pts = l.map(p => map(p.x, p.y)), c = [0, 5, 9, 13, 17];
