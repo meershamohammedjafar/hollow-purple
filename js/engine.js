@@ -62,6 +62,10 @@ export class Engine {
     const soft = f => { try { return f(); } catch (e) { console.warn('Final pose detail skipped', e); return null; } };
     out.eyes = soft(() => this.eyes(src, now, A)); out.hands = soft(() => (this.hand.detectForVideo(src, this.clock(now)).landmarks || []).map(lite)) || [];
     out.arms = soft(() => { const p = this.pose?.detect(src).landmarks?.[0]; return p ? [0, 11, 12, 13, 14, 15, 16].map(i => ({ x: p[i].x, y: p[i].y, v: p[i].visibility ?? 1 })) : null; });
+    if (!out.eyes && out.arms?.[0].v > .6) out.eyes = soft(() => {
+      const [n, a, b] = out.arms, w = src.width, h = src.height, s = Math.max(.12, Math.hypot(((a.x + b.x) / 2 - n.x) * A, (a.y + b.y) / 2 - n.y) * 2.4) * h, x0 = n.x * w - s / 2, y0 = n.y * h - s * .55, c = canvasOf(512, 512); c.getContext('2d').drawImage(src, x0, y0, s, s, 0, 0, 512, 512);
+      const e = this.eyes(c, now, 1) || this.eyes(c, now, 1); return e && e.map(q => ({ x: (x0 + q.x * s) / w, y: (y0 + q.y * s) / h, r: q.r * s / w, up: (y0 + q.up * s) / h, lo: (y0 + q.lo * s) / h }));
+    });
     return out;
   }
 }

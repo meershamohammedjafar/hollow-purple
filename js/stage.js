@@ -42,7 +42,7 @@ export class Stage {
     function tint2(b, add) { b.mat.uniforms.uE.value = PAL.purple; b.mat.uniforms.uHot.value = PAL.purpleHot; add(b.mesh, 6); return b; }
     this.reset();
   }
-  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
+  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, side: 0, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
   resize(w, h) { this.asp = w / h; this.cam.left = -this.asp; this.cam.right = this.asp; this.cam.updateProjectionMatrix(); this.bg.scale.set(this.asp * 2.2, 2.2, 1); this.fit(); }
   fit(va = this.va || 16 / 9) { this.va = va; const s = Math.max(1, this.asp / va); this.bgU.uScale.value.set(va * s, s); this.bgU.uA.value = this.asp; this.map = (x, y) => ({ x: (1 - 2 * x) * va * s, y: (1 - 2 * y) * s }); }
 
@@ -73,9 +73,13 @@ export class Stage {
       if (bh?.seen && (this.blueHand !== this.redHand) && !(this.step === STEP.RED && POSE.point(bh) && H.length < 2)) near(this.pb, bh.above, 13);
       if (rh?.seen) near(this.pr, { x: rh.tip.x + rh.dir.x * rh.size * .35, y: rh.tip.y + rh.dir.y * rh.size * .35 }, 15);
     }
-    if (this.step >= STEP.PREPARE && H.length) { const h = hands[this.foldHand]?.seen ? hands[this.foldHand] : H.reduce((a, b) => a.palm.y > b.palm.y ? a : b); near(this.pp, h.above, 8); }
+    if (this.step >= STEP.PREPARE && H.length) { const h = hands[this.foldHand]?.seen ? hands[this.foldHand] : H.reduce((a, b) => a.palm.y > b.palm.y ? a : b); near(this.pp, this.aside(h.above), 8); }
     for (const p of [this.pb, this.pr, this.pp]) { p.x = clamp(p.x, -this.asp + .15, this.asp - .15); p.y = clamp(p.y, -.8, .78); }
     return ev;
+  }
+  aside(p) {
+    const f = this.clear[0]; if (f.w < .3) return p; const r = f.z * .82 + .2 * this.output, dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1; if (d >= r) { this.side = 0; return p; }
+    if (!this.side || dx * this.side < -.35 * r) this.side = dx < 0 ? -1 : 1; const s = this.side; return { x: f.x + s * Math.sqrt(Math.max(0, r * r - dy * dy)), y: p.y };
   }
   cue(k) { if (this.t - this.cueT[k] > .4) this.audio?.spark(k); this.cueT[k] = this.t; }
   assist(dt) {
@@ -101,8 +105,8 @@ export class Stage {
     const put = (i, p, rad, li, heat = 1) => { const o = this.orbs[i]; o.visible = rad > .003; o.position.set(p.x, p.y, 0); o.scale.setScalar(rad / .34 * 2); o.material.uniforms.uT.value = t; o.material.uniforms.uHeat.value = heat; this.L.uLP.value[i].copy(p); this.L.uLI.value[i] = li; };
     const fl = 1 + Math.sin(t * 33) * .035 + Math.sin(t * 57) * .02, sz = p => .105 * p * (1 + .35 * Math.exp(-this.pulse * 5)); const gone = done ? 0 : 1, shrink = 1 - .35 * m;
     put(0, pb, sz(b > 0 ? outBack(b) : 0) * fl * gone * shrink, 1.5 * b * gone); put(1, pr, (r > 0 ? outBack(r) : 0) * .095 * (1 + .5 * Math.exp(-this.pulseR * 5)) * fl * gone * shrink, 1.5 * r * gone);
-    const pr0 = done ? .13 * outExpo(this.pulse * 2 + .15) * (1 + .35 * clamp(h) + (this.output - 1) * .7) : 0; put(2, this.pp, pr0 * fl, done * (2 + this.output * .8), 1);
-    const uv = p => [p.x / this.asp * .5 + .5, p.y * .5 + .5], W = u.uWarp.value; const [bx, by] = uv(pb), [rx, ry] = uv(pr), [px, py] = uv(this.pp); W[0].set(bx, by, .19 + .1 * b, 1.25 * ss(0, 1, b) * gone); W[1].set(rx, ry, .2 + .06 * Math.sin(t * 9), -.52 * ss(0, 1, r) * gone); W[2].set(px, py, .3, done * (.45 + .25 * clamp(h)));
+    const pr0 = done ? .13 * outExpo(this.pulse * 2 + .15) * (1 + .3 * clamp(h) + (this.output - 1) * .5) : 0; put(2, this.pp, pr0 * fl, done * (2 + this.output * .8), 1);
+    const uv = p => [p.x / this.asp * .5 + .5, p.y * .5 + .5], W = u.uWarp.value; const [bx, by] = uv(pb), [rx, ry] = uv(pr), [px, py] = uv(this.pp); W[0].set(bx, by, .19 + .1 * b, 1.25 * ss(0, 1, b) * gone); W[1].set(rx, ry, .2 + .06 * Math.sin(t * 9), -.52 * ss(0, 1, r) * gone); W[2].set(px, py, .26, done * (.36 + .12 * clamp(h)));
     const S = u.uShock.value; if (this.step === STEP.RED || (this.step === STEP.COMBINE && this.pulse < 2 && this.pulse < this.pulseR)) S[0].set(bx, by, Math.max(0, .7 - this.pulse * 1.1), this.pulse < .6 ? .7 : 0); if (this.step >= STEP.COMBINE) S[1].set(rx, ry, this.pulseR * 1.3, 1.1 * Math.max(0, 1 - this.pulseR * 1.2)); if (done) { S[0].set(px, py, this.pulse * 1.5, 1.4 * Math.max(0, 1 - this.pulse)); u.uFlash.value.set(.93, .86, 1, .75 * calm * Math.max(0, 1 - this.pulse * 4)); }
     if (r > .3 && !done && this.step >= STEP.RED) { const k = (t * 1.4) % 1; S[2].set(rx, ry, k * .4, .3 * r * (1 - k)); }
     if (dt > 0) {

@@ -54,7 +54,7 @@ function toStage(cam) {
   app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); cut.prime(); hero.clear();   stopRec(true); app.clip = null; $('save').hidden = true; $('saved').textContent = ''; sound.hush();  app.cam = cam; stage.reset(); lastStep = -1; app.mode = 'stage'; app.since = performance.now(); app.hold = false; plate.eyePower = 0; show('hud'); $('skip').hidden = false; if ($('rec').checked) startRec();
 }
 async function fire() {
-  const run = ++app.run; app.shots = app.cam ? 6 : 0;
+  const run = ++app.run; app.shots = app.cam ? 5 : 0;
   post.capture(); sound.hush(); cut.name = $('name').value.trim(); app.mode = 'hold'; show(null); $('skip').hidden = true;
   if (!cut.ready) { $('wait').hidden = false; try { await cut.load(); } catch { if (run !== app.run) return; toTitle(); $('msg').textContent = 'The finale could not be loaded. Check your connection and try again.'; return; } if (run !== app.run) return; $('wait').hidden = true; }
   $('skip').hidden = false; app.mode = 'cut'; cut.start(stage.output);
@@ -122,8 +122,8 @@ function frame(now) {
 }
 function step(dt, now) {
   app.t += dt; const live = app.cam && app.video && app.mode === 'stage';
-  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && now - (app.shot || 0) > 170) { app.shot = now; hero.shoot(app.video, tracker); } }
-  if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold') && now - app.shot > 33) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker); app.video.pause(); } }
+  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); if (stage.step >= STEP.PREPARE && stage.h > .25 && now - (app.shot || 0) > 170) { app.shot = now; hero.shoot(app.video, tracker); } if (stage.step === STEP.RELEASE && stage.h > 1.05) hero.draft(tracker); }
+  if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold' || app.mode === 'end') && now - app.shot > 90) { app.shot = now; tracker.update(app.video, now, stage.map); hero.shoot(app.video, tracker); if (--app.shots === 0) { hero.develop(tracker, hero.ready ? 900 : 1000, () => app.mode !== 'cut' || cut.t < CUT.lunge); app.video.pause(); } }
   if (app.mode === 'title') { if (cut.poster) cut.title(dt); }
   else if (app.mode === 'stage') {
     const sd = Math.min(dt, .05); let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);

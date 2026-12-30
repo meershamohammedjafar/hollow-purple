@@ -55,7 +55,7 @@ export class Tracker {
     const found = lms.map((l, i) => {
       const pts = l.map(p => map(p.x, p.y)), c = [0, 5, 9, 13, 17];
       const palm = { x: c.reduce((a, k) => a + pts[k].x, 0) / 5, y: c.reduce((a, k) => a + pts[k].y, 0) / 5 };
-      return { pts, palm, w: worlds[i] || l, raw: [c.reduce((a, k) => a + l[k].x, 0) / 5, c.reduce((a, k) => a + l[k].y, 0) / 5] };
+      return { pts, palm, w: worlds[i] || l, raw: l.map(p => [p.x, p.y]) };
     });
     const free = new Set(this.slots), take = (f, s) => { free.delete(s); this.fill(s, f, now); };
     const pairs = []; found.forEach(f => this.slots.forEach(s => pairs.push([now - s.last < 700 ? Math.hypot(f.palm.x - s.palm.x, f.palm.y - s.palm.y) : 5, f, s])));
@@ -63,7 +63,7 @@ export class Tracker {
     for (const [, f, s] of pairs) if (!done.has(f) && free.has(s)) { done.add(f); take(f, s); }
   }
   fill(s, f, now) {
-    const fresh = now - s.last > 700 || !s.pts; s.raw = f.raw;
+    const fresh = now - s.last > 700 || !s.pts; if (!fresh && s.raw) { const v = Math.hypot(f.raw[9][0] - s.raw[9][0], f.raw[9][1] - s.raw[9][1]) + Math.hypot(f.raw[12][0] - s.raw[12][0], f.raw[12][1] - s.raw[12][1]); s.drift = v / Math.max(.03, (now - s.last) / 1000); } else s.drift = 0; s.raw = f.raw;
     s.pts = fresh ? f.pts : s.pts.map((p, i) => { const q = f.pts[i], d = Math.hypot(p.x - q.x, p.y - q.y), k = clamp(.35 + d * 9, 0, .95); return { x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k) }; });
     for (let i = 0; i < 4; i++) s.ext[i] = fresh ? fingerExt(f.w, i) : lerp(s.ext[i], fingerExt(f.w, i), .55);
     const P = s.pts, c = [0, 5, 9, 13, 17];

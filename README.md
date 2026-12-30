@@ -45,10 +45,10 @@ The camera picture never leaves your device. Tracking runs in the browser, and t
 |---|---|
 | `js/hands.js` | Hand, body and iris tracking (MediaPipe), and the pose rules |
 | `js/engine.js` | Runs the tracking models, in a background thread so drawing stays smooth |
-| `js/cutout.js` | Separates you from chairs, sofas and the room in the final pose, on your device (LiteRT) |
+| `js/carve.js`, `js/cutout.js` | Trace you in the final pose, zooming in on head, arms and hands, on your device (LiteRT) |
 | `js/plate.js` | Turns each webcam frame into a mirrored cut-out with glowing irises |
 | `js/stage.js` | The live part: five stages, hand fire, orbs, relighting your room |
-| `js/hero.js` | Picks the sharpest frame of your final pose, cuts it out and gives it depth so it can be relit |
+| `js/hero.js` | Picks the steadiest, sharpest frame of your final pose and prepares it while you hold |
 | `js/finale.js` | The finale as a timeline. `CUT` holds every timing |
 | `film/` | The rendered shots of the curse and the street |
 | `tools/film/` | The curse, the street and the shots as code: sculpted, animated and ray traced in Blender (`bpy`) |
