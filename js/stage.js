@@ -60,7 +60,7 @@ export class Stage {
     } else if (this.step === STEP.COMBINE) {
       const a = hands[this.blueHand], b = hands[this.redHand], two = a !== b && a?.seen && b?.seen;
       const d = two ? Math.min(Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y), Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y)) : Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y);
-      const lim = two ? Math.max(.62, (a.size + b.size) * 1.5) : .6; if (d < lim && (two || H.length)) this.nearT = t;
+      const slim = this.asp < 1, base = slim ? this.asp * .6 : .62, lim = two ? Math.max(base, Math.min((a.size + b.size) * 1.5, slim ? this.asp * .9 : 9)) : Math.min(.6, base); if (d < lim && (two || H.length)) this.nearT = t;
       if (t - this.nearT < 1.1) { this.m += dt / 1.8; this.active = true; } else this.m = Math.max(0, this.m - dt * .4);
       if (this.m >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.merge(); }
     } else if (this.step === STEP.PREPARE || this.step === STEP.RELEASE) {
@@ -103,7 +103,7 @@ export class Stage {
       const isR = !done && i === this.redHand && (this.step >= STEP.COMBINE || r > 0), c = done ? 2 : isR ? 1 : 0; mu.uE.value.lerp([PAL.blue, PAL.red, PAL.purple][c], .12); mu.uHot.value.lerp([PAL.blueHot, PAL.redHot, PAL.purpleHot][c], .12); o.position.set(q.palm.x, q.palm.y + s * .5, 0); o.scale.set(s * 5.6, s * 6, 1); });
     let pb = this.pb.clone(), pr = this.pr.clone(); if (m > 0 && !done) { const mid = pb.clone().lerp(pr, .5), a0 = Math.atan2(pb.y - pr.y, pb.x - pr.x), R = pb.distanceTo(pr) / 2, k = inOut(m), a = a0 + m * m * 15, q = lerp(R, .02, k); pb.set(mid.x + Math.cos(a) * q, mid.y + Math.sin(a) * q); pr.set(mid.x - Math.cos(a) * q, mid.y - Math.sin(a) * q); this.mid = mid; }
     const put = (i, p, rad, li, heat = 1) => { const o = this.orbs[i]; o.visible = rad > .003; o.position.set(p.x, p.y, 0); o.scale.setScalar(rad / .34 * 2); o.material.uniforms.uT.value = t; o.material.uniforms.uHeat.value = heat; this.L.uLP.value[i].copy(p); this.L.uLI.value[i] = li; };
-    const fl = 1 + Math.sin(t * 33) * .035 + Math.sin(t * 57) * .02, sz = p => .105 * p * (1 + .35 * Math.exp(-this.pulse * 5)); const gone = done ? 0 : 1, shrink = 1 - .35 * m;
+    const fl = 1 + Math.sin(t * 33) * .035 + Math.sin(t * 57) * .02, sz = p => .105 * p * (1 + .35 * Math.exp(-this.pulse * 5)); const gone = done ? 0 : 1, shrink = (1 - .35 * m) * (this.asp < 1 ? .82 : 1);
     put(0, pb, sz(b > 0 ? outBack(b) : 0) * fl * gone * shrink, 1.5 * b * gone); put(1, pr, (r > 0 ? outBack(r) : 0) * .095 * (1 + .5 * Math.exp(-this.pulseR * 5)) * fl * gone * shrink, 1.5 * r * gone);
     const pr0 = done ? .13 * outExpo(this.pulse * 2 + .15) * (1 + .3 * clamp(h) + (this.output - 1) * .5) : 0; put(2, this.pp, pr0 * fl, done * (2 + this.output * .8), 1);
     const uv = p => [p.x / this.asp * .5 + .5, p.y * .5 + .5], W = u.uWarp.value; const [bx, by] = uv(pb), [rx, ry] = uv(pr), [px, py] = uv(this.pp); W[0].set(bx, by, .19 + .1 * b, 1.25 * ss(0, 1, b) * gone); W[1].set(rx, ry, .2 + .06 * Math.sin(t * 9), -.52 * ss(0, 1, r) * gone); W[2].set(px, py, .26, done * (.36 + .12 * clamp(h)));
@@ -111,7 +111,7 @@ export class Stage {
     if (r > .3 && !done && this.step >= STEP.RED) { const k = (t * 1.4) % 1; S[2].set(rx, ry, k * .4, .3 * r * (1 - k)); }
     if (dt > 0) {
       const ring = (st, p, n, out, sp) => { for (let i = Math.random(); i < n; i++) { const a = rnd(6.28); if (out) { const v = rnd(1.2, 3.4); st.emit(p.x + Math.cos(a) * .06, p.y + Math.sin(a) * .06, 0, Math.cos(a) * v, Math.sin(a) * v, 0, rnd(.18, .5), rnd(.003, .008)); } else { const d = rnd(.45, 1.3), life = rnd(.35, .6), v = d / life * .92; st.emit(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 0, -Math.cos(a) * v - Math.sin(a) * v * sp, -Math.sin(a) * v + Math.cos(a) * v * sp, 0, life, rnd(.003, .008)); } } };
-      const f = dt * 60; if (!done) { ring(this.sB, pb, 5 * b * f, false, .35); ring(this.sR, pr, 5 * r * f, true); } else { ring(this.sP, this.pp, (3 + 2.5 * clamp(h)) * f, false, .8); if (this.pulse < .12) ring(this.sP, this.pp, 40, true); }
+      const f = dt * 60 * (this.asp < 1 ? .6 : 1); if (!done) { ring(this.sB, pb, 5 * b * f, false, .35); ring(this.sR, pr, 5 * r * f, true); } else { ring(this.sP, this.pp, (3 + 2.5 * clamp(h)) * f, false, .8); if (this.pulse < .12) ring(this.sP, this.pp, 40, true); }
       if (this.pulseR < .1) ring(this.sR, pr, 30, true);
       const pull = p => (i, P, V, dt) => { const dx = p.x - P[i], dy = p.y - P[i + 1], d = Math.hypot(dx, dy); if (d < .06) return false; V[i] += dx / d * 5 * dt; V[i + 1] += dy / d * 5 * dt; }; this.sB.update(dt, pull(pb)); this.sR.update(dt, null, 1.5); this.sP.update(dt, this.pulse > .3 ? pull(this.pp) : null, this.pulse > .3 ? 0 : 1);
     }

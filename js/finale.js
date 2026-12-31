@@ -121,7 +121,7 @@ export class Finale {
 
   apply(t, dt = 0) {
     this.clean(); this.tick += dt; const p = this.post, u = p.u, H = this.hu, C = this.calm ? .3 : 1, W = u.uWarp.value, S = u.uShock.value, tk = this.tick, k = this.fit || 1; this.hu.uT.value = this.bu.uT.value = tk; let tx = false, sh = false; const jolt = a => this.cam.position.set(rnd(-a, a) * C, rnd(-a, a) * C, 1);
-    u.uBars.value = .085 * ss(T.shatter, T.shatter + .25, t); const on = dt > 0 ? dt * 60 : 0;
+    u.uBars.value = (this.asp < 1 ? 0 : .085) * ss(T.shatter, T.shatter + .25, t); const on = dt > 0 ? dt * 60 : 0;
     if (t < T.lunge) {
       this.warmUp();
       const s = t - T.roar; this.film('roar', s); this.bu.uZ.value.x = 1.04; sh = t < T.shatter + 1; const r = ss(.42, .62, s) * (1 - ss(1.0, 1.2, s)); u.uRad.value.set(.45, .42, .05 * r); u.uChroma.value = .006 * r; jolt(.012 * r); this.bu.uDim.value = ss(-.1, .15, s) * .9 + .1; if (on && s > .45) for (let i = 0; i < 3; i++) this.ash.emit(rnd(-.4, .2), rnd(-.5, -.1), 0, rnd(-1.6, 1.6), rnd(-1.2, .9), 0, rnd(.4, .9), rnd(.003, .009));

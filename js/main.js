@@ -21,7 +21,7 @@ const app = { mode: 'title', cam: false, hold: false, quality: 1, video: null, t
 
 function resize() {
   if (app.rec) { app.late = true; return; } app.late = false;
-  const w = innerWidth, h = innerHeight, H = Math.min(1080, h * Math.min(2, devicePixelRatio || 1)); app.W = Math.round(H * w / h); app.H = Math.round(H);
+  const w = innerWidth, h = innerHeight, H = Math.min(h > w ? Math.min(1600, 1080 * h / w) : 1080, h * Math.min(h > w ? 3 : 2, devicePixelRatio || 1)); app.W = Math.round(H * w / h / 2) * 2; app.H = Math.round(H / 2) * 2;
   renderer.setSize(app.W, app.H, false); detail(app.quality);
 }
 function detail(q) { app.quality = q; const w = Math.round(app.W * q), h = Math.round(app.H * q); post.setSize(w, h, q < 1); stage.resize(w, h); cut.resize(w, h); }
@@ -51,7 +51,7 @@ function hud() {
 }
 
 function toStage(cam) {
-  app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); cut.prime(); hero.clear();   stopRec(true); app.clip = null; $('save').hidden = true; $('saved').textContent = ''; sound.hush();  app.cam = cam; stage.reset(); lastStep = -1; app.mode = 'stage'; app.since = performance.now(); app.hold = false; plate.eyePower = 0; show('hud'); $('skip').hidden = false; if ($('rec').checked) startRec();
+  app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); cut.prime(); hero.clear();   stopRec(true); app.clip = null; $('save').hidden = true; $('saved').textContent = ''; sound.hush();  app.cam = cam; stage.reset(); lastStep = -1; app.mode = 'stage'; app.since = performance.now(); app.hold = false; plate.eyePower = 0; show('hud'); $('skip').hidden = false; awake(true); if ($('rec').checked) startRec();
 }
 async function fire() {
   const run = ++app.run; app.shots = app.cam ? 5 : 0;
@@ -60,7 +60,7 @@ async function fire() {
   $('skip').hidden = false; app.mode = 'cut'; cut.start(stage.output);
 }
 function toEnd() { app.mode = 'end'; show('end'); const r = app.rec; if (r) setTimeout(() => { if (app.rec === r) stopRec(); }, 2300); $('again').focus(); }
-function toTitle() { app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); stopCam(); stopRec(true); sound.hush(); app.mode = 'title'; show('title'); }
+function toTitle() { app.run++; app.shots = 0; $('wait').hidden = true; cut.stop(); stopCam(); stopRec(true); sound.hush(); app.mode = 'title'; show('title'); awake(false); }
 function stopCam() { app.video?.srcObject?.getTracks().forEach(t => t.stop()); app.video = null; plate.setVideo(null); plate.hasMask = false; $('live').hidden = true; }
 
 $('go').onclick = async () => {
@@ -68,7 +68,7 @@ $('go').onclick = async () => {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotFoundError' });
     const ms = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
-    const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = ms; app.video = v; await v.play(); $('live').hidden = false;
+    const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = ms; app.video = v; v.onresize = () => { if (app.video === v && v.videoWidth) { plate.setVideo(v); stage.fit(v.videoWidth / v.videoHeight); } }; await v.play(); $('live').hidden = false;
     if (!tracker.hand) await tracker.load(p => say(`Loading hand tracking, ${Math.round(p * 100)}%`));
     plate.setVideo(v); stage.fit(v.videoWidth / v.videoHeight || 16 / 9); say(''); toStage(true);
   } catch (e) {
@@ -85,22 +85,25 @@ $('calm').checked = store.get('calm', matchMedia('(prefers-reduced-motion: reduc
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
 
 const press = () => { if (app.mode === 'stage') { app.hold = true; } }, release = () => { if (!app.hold) return; app.hold = false; if (app.mode === 'stage' && stage.step === STEP.RELEASE && stage.h >= 1) { stage.fire(); fire(); } };
-canvas.addEventListener('pointerdown', press); addEventListener('pointerup', release); addEventListener('pointercancel', () => { app.hold = false; }); addEventListener('blur', () => { app.hold = false; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); canvas.addEventListener('pointerdown', press); addEventListener('pointerup', release); addEventListener('pointercancel', () => { app.hold = false; }); addEventListener('blur', () => { app.hold = false; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
 const typing = e => /INPUT|BUTTON|A/.test(e.target.tagName); addEventListener('keydown', e => { if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat) press(); } }); addEventListener('keyup', e => { if (e.code === 'Space') release(); });
 
 function startRec() {
   app.clip = null; $('save').hidden = true; if (!window.MediaRecorder || !canvas.captureStream) return; const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); if (!type) return;
-  const s = canvas.captureStream(60); sound.tap?.stream.getAudioTracks().forEach(t => s.addTrack(t)); const parts = [], r = app.rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 14e6 });
+  const s = canvas.captureStream(60); sound.tap?.stream.getAudioTracks().forEach(t => s.addTrack(t)); const parts = [], r = app.rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: matchMedia('(pointer:coarse)').matches ? 7e6 : 14e6 });
   r.ondataavailable = e => e.data.size && parts.push(e.data); r.onstop = () => { if (!app.rec || app.rec === r) $('recdot').hidden = true; if (r.drop) return; app.clip = new Blob(parts, { type }); app.ext = type.includes('mp4') ? 'mp4' : 'webm'; $('save').hidden = false; }; r.start(1000); $('recdot').hidden = false;
 }
 function stopRec(drop) { if (app.rec && app.rec.state !== 'inactive') { app.rec.drop = drop; app.rec.stop(); } app.rec = null; if (app.late) resize(); }
-$('save').onclick = () => {
-  const filename = `hollow-purple.${app.ext}`, note = t => { $('saved').textContent = t; };
+$('save').onclick = async () => {
+  const filename = `hollow-purple.${app.ext}`, note = t => { $('saved').textContent = t; }, file = new File([app.clip], filename, { type: app.clip.type.split(';')[0] });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); note('Done.'); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(app.clip); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); note('Check your downloads.'); }
   catch { note('The video could not be saved here.'); }
 };
+let lamp = null;
+const awake = async on => { try { if (on && !lamp) { lamp = await navigator.wakeLock?.request('screen') ?? null; lamp?.addEventListener('release', () => { lamp = null; }); } else if (!on) { await lamp?.release(); lamp = null; } } catch { lamp = null; } };
 
-document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+document.addEventListener('visibilitychange', () => { sound.pause(document.hidden); if (!document.hidden && app.mode !== 'title') awake(true); });
 let last = performance.now();
 const P = { key: '', ms: [], sum: 0, wait: 0, from: null, hold: false, quick: 0, top: 1, vain: 0, test: 0, low: .5, tried: false };
 function pace(raw) {

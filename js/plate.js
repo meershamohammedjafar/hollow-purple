@@ -15,7 +15,7 @@ export class Plate {
     const V4 = () => new THREE.Vector4(); this.u = { tV: { value: null }, tM: { value: null }, uT: { value: 0 }, uEyes: { value: 0 }, uHasM: { value: 0 }, uA: { value: 16 / 9 }, uEye: { value: [V4(), V4()] }, uLid: { value: [new THREE.Vector2(), new THREE.Vector2()] } };
     this.scene = new THREE.Scene(); const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: LIVE_FS, uniforms: this.u, depthTest: false, blending: THREE.NoBlending })); m.frustumCulled = false; this.scene.add(m); this.cam = new THREE.Camera();
   }
-  setVideo(video) { this.video = video; this.live = !!video; if (!video) { this.vt?.dispose(); this.vt = null; return; } const w = video.videoWidth || 1280, h = video.videoHeight || 720; this.rt.setSize(w, h); this.vt = new THREE.VideoTexture(video); this.vt.colorSpace = THREE.NoColorSpace; this.u.tV.value = this.vt; this.u.uA.value = w / h; }
+  setVideo(video) { this.video = video; this.live = !!video; if (!video) { this.vt?.dispose(); this.vt = null; return; } const w = video.videoWidth || 1280, h = video.videoHeight || 720; this.rt.setSize(w, h); this.vt?.dispose(); this.vt = new THREE.VideoTexture(video); this.vt.colorSpace = THREE.NoColorSpace; this.u.tV.value = this.vt; this.u.uA.value = w / h; }
   get texture() { return this.rt.texture; }
   update(t, tracker) {
     if (!this.live) return; const u = this.u; u.uT.value = t; u.uEyes.value = this.eyePower; const has = !!tracker?.hasEyes;
