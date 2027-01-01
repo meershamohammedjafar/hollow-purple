@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { NOISE, FIRE, UV_VS, ORB_FS } from './glsl.js';
 import { PAL } from './palette.js';
 import { Streaks, Bolts } from './fx.js';
-import { POSE } from './hands.js';
+import { POSE, START } from './hands.js';
 import { clamp, lerp, ss, damp, rnd, outBack, inOut, outExpo } from './util.js';
 
 const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y);
@@ -42,31 +42,31 @@ export class Stage {
     function tint2(b, add) { b.mat.uniforms.uE.value = PAL.purple; b.mat.uniforms.uHot.value = PAL.purpleHot; add(b.mesh, 6); return b; }
     this.reset();
   }
-  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, side: 0, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
+  reset() { Object.assign(this, { step: 0, b: 0, r: 0, m: 0, h: 0, output: 1, pb: V2(-.6, .1), pr: V2(.6, .1), pp: V2(0, 0), blueHand: -1, redHand: -1, foldHand: -1, foldT: -9, pulse: 9, pulseR: 9, side: 0, dwell: 0, poise: -1, apart: 0, primed: 0, flicks: 0, flickAt: 0, flickT: 0, near: 0, nearT: -9, active: false, speed: 0, vel: 0, cueT: [-9, -9] }); this.pow = 0; for (const s of [this.sB, this.sR, this.sP]) s.clear(); }
   resize(w, h) { this.asp = w / h; this.cam.left = -this.asp; this.cam.right = this.asp; this.cam.updateProjectionMatrix(); this.bg.scale.set(this.asp * 2.2, 2.2, 1); this.fit(); }
   fit(va = this.va || 16 / 9) { this.va = va; const s = Math.max(1, this.asp / va); this.bgU.uScale.value.set(va * s, s); this.bgU.uA.value = this.asp; this.map = (x, y) => ({ x: (1 - 2 * x) * va * s, y: (1 - 2 * y) * s }); }
 
   think(dt, hands) {
-    const t = this.t, H = hands.filter(h => h.seen), up = h => h.palm.y > -.92; let ev = null; const near = (v, p, k) => { v.x = damp(v.x, p.x, k, dt); v.y = damp(v.y, p.y, k, dt); };
+    const t = this.t, H = hands.filter(h => h.seen), up = h => h.palm.y > -.92; let ev = null; const ready = (test, time, first) => { const h = (first && (H.find(q => q.id === this.poise && test(q) && first(q)) || H.find(q => test(q) && first(q)))) || H.find(q => q.id === this.poise && test(q)) || H.find(test); if (!h) { this.dwell = Math.max(0, this.dwell - dt * 2); return false; } if (h.id !== this.poise) { this.poise = h.id; this.dwell = 0; } return (this.dwell += dt) >= time; }; const near = (v, p, k) => { v.x = damp(v.x, p.x, k, dt); v.y = damp(v.y, p.y, k, dt); };
     this.active = false; let v = H.length ? -1 : 0; for (const h of H) if (h.last !== h.pt) { v = Math.max(v, h.last - h.pt < 450 ? Math.hypot(h.palm.x - h.px, h.palm.y - h.py) / (h.last - h.pt) * 1000 : 0); h.px = h.palm.x; h.py = h.palm.y; h.pt = h.last; } if (v >= 0) this.vel = v; this.speed = damp(this.speed, clamp((this.vel - .8) / 3.2), this.vel > .8 ? 14 : 6, dt);
     if (this.step === STEP.BLUE) {
-      const h = H.find(h => POSE.open(h) && up(h) && (this.blueHand < 0 || h.id === this.blueHand || H.length < 2)) || H.find(h => POSE.open(h) && up(h));
+      const fine = this.b > 0 || ready(START.open, .45), h = fine && (this.b > 0 ? H.find(h => POSE.open(h) && h.held && up(h) && (this.blueHand < 0 || h.id === this.blueHand || H.length < 2)) || H.find(h => START.open(h)) : hands[this.poise]);
       if (h) { if (this.b === 0) { this.pb.set(h.above.x, h.above.y); this.cue(0); } this.blueHand = h.id; this.b += dt / 1.65; this.active = true; } else this.b = Math.max(0, this.b - dt * .5);
-      if (this.b >= 1) { this.b = 1; this.step = STEP.RED; this.pulse = 0; this.audio?.blue(); }
+      if (this.b >= 1) { this.b = 1; this.step = STEP.RED; this.pulse = 0; this.dwell = 0; this.poise = -1; this.audio?.blue(); }
     } else if (this.step === STEP.RED) {
-      const h = H.find(h => POSE.point(h) && h.id !== this.blueHand) || H.find(POSE.point);
+      const fine = this.r > 0 || ready(START.point, .35, h => h.id !== this.blueHand), h = fine && (this.r > 0 ? H.find(h => POSE.point(h) && h.held && h.id !== this.blueHand) || H.find(h => POSE.point(h) && h.held) : hands[this.poise]);
       if (h) { if (this.r === 0) { this.pr.set(h.tip.x, h.tip.y); this.cue(1); } this.redHand = h.id; this.r += dt / 1.65; this.active = true; } else this.r = Math.max(0, this.r - dt * .5);
-      if (this.r >= 1) { this.r = 1; this.step = STEP.COMBINE; this.pulseR = 0; this.audio?.red(); }
+      if (this.r >= 1) { this.r = 1; this.step = STEP.COMBINE; this.pulseR = 0; this.apart = 0; this.audio?.red(); }
     } else if (this.step === STEP.COMBINE) {
       const a = hands[this.blueHand], b = hands[this.redHand], two = a !== b && a?.seen && b?.seen;
       const d = two ? Math.min(Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y), Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y)) : Math.hypot(this.pb.x - this.pr.x, this.pb.y - this.pr.y);
-      const slim = this.asp < 1, base = slim ? this.asp * .6 : .62, lim = two ? Math.max(base, Math.min((a.size + b.size) * 1.5, slim ? this.asp * .9 : 9)) : Math.min(.6, base); if (d < lim && (two || H.length)) this.nearT = t;
+      const slim = this.asp < 1, base = slim ? this.asp * .6 : .62, lim = two ? Math.max(base, Math.min((a.size + b.size) * 1.5, slim ? this.asp * .9 : 9)) : Math.min(.6, base); if (!this.m) this.apart = Math.max(this.apart, d); const risen = h => this.m > 0 ? h.held : h.high, touch = two && Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y) < (a.size + b.size) * .6; if ((touch || d < Math.max(slim ? .2 : .34, Math.min(lim, this.apart * .75)) + (this.m > 0 ? .12 : 0)) && (two ? risen(a) && risen(b) : H.some(risen))) this.nearT = t;
       if (t - this.nearT < 1.1) { this.m += dt / 1.8; this.active = true; } else this.m = Math.max(0, this.m - dt * .4);
-      if (this.m >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.audio?.merge(); }
+      if (this.m >= 1) { this.m = 1; this.step = STEP.PREPARE; this.pulse = 0; this.pp.copy(this.pb).lerp(this.pr, .5); this.dwell = 0; this.poise = -1; this.primed = 0; this.audio?.merge(); }
     } else if (this.step === STEP.PREPARE || this.step === STEP.RELEASE) {
-      const f = H.find(POSE.fold); if (f) { if (t - this.foldT > .7) this.h = Math.max(0, this.h - .3); this.foldHand = f.id; this.foldT = t; this.h += dt / .8; this.active = true; }
+      if (H.some(h => h.high && h.ext[0] > .7 && h.ext[1] > .6)) this.primed += dt; const fine = this.h > 0 || (this.pulse > .7 && (this.primed > .2 || this.pulse > 4) && ready(START.fold, .3)), f = fine && H.find(h => POSE.fold(h) && h.held); if (f) { if (t - this.foldT > .7) this.h = Math.max(0, this.h - .3); this.foldHand = f.id; this.foldT = t; this.h += dt / .8; this.active = true; }
       if (this.h >= 1) { if (this.step === STEP.PREPARE) { this.step = STEP.RELEASE; this.audio?.ready(); } this.output = Math.min(2, 1 + Math.max(0, this.h - 1) * .8 / 4); }
-      const k = hands[this.foldHand]; if (this.step === STEP.RELEASE && k?.seen && t - this.foldT < .9 && POSE.flick(k)) ev = this.fire();
+      const k = hands[this.foldHand]; if (this.step === STEP.RELEASE && k?.seen && t - this.foldT < .9 && POSE.flick(k)) { if (k.last !== this.flickAt) { if (!this.flicks) this.flickT = t; this.flickAt = k.last; this.flicks++; } if (this.flicks > 1 && t - this.flickT > .09) ev = this.fire(); } else this.flicks = 0;
     }
     const bh = hands[this.blueHand], rh = hands[this.redHand];
     if (this.step <= STEP.RED || this.step === STEP.COMBINE) {

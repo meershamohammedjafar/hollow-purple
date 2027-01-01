@@ -10,9 +10,14 @@ export function fingerExt(w, i) {
   return clamp((d + .1) / .95);
 }
 
+export function stance(w) {
+  const v = (a, b) => [w[b].x - w[a].x, w[b].y - w[a].y, w[b].z - w[a].z], d = v(0, 9), p = v(0, 5), q = v(0, 17), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  return { up: -d[1] / (Math.hypot(...d) || 1), flat: Math.abs(n[2]) / (Math.hypot(...n) || 1) };
+}
+
 export class Tracker {
   constructor() {
-    this.slots = [0, 1].map(id => ({ id, seen: false, last: -1e9, pts: null, ext: [0, 0, 0, 0], palm: { x: 0, y: 0 }, tip: { x: 0, y: 0 }, above: { x: 0, y: 0 }, size: .2, vis: 0 }));
+    this.slots = [0, 1].map(id => ({ id, seen: false, last: -1e9, pts: null, ext: [0, 0, 0, 0], palm: { x: 0, y: 0 }, tip: { x: 0, y: 0 }, above: { x: 0, y: 0 }, size: .2, vis: 0, up: 0, flat: 0, high: false, held: false }));
     this.mask = null; this.maskW = 0; this.maskH = 0; this.maskVersion = 0; this.tick = 0; this.lastTime = -1;
     this.eyes = [0, 1].map(() => ({ x: .5, y: .4, r: .01, up: .39, lo: .41 })); this.eyeT = -1e9; this.eyesLive = false;
     this.busy = false; this.jobs = new Map(); this.id = 0;
@@ -35,7 +40,7 @@ export class Tracker {
   ask(kind, frame, now, aspect) { return new Promise((ok, no) => { const id = ++this.id; this.jobs.set(id, { ok, no }); if (frame) setTimeout(() => { if (this.jobs.delete(id)) no(new Error('Tracking timed out')); }, kind === 'track' ? 6000 : 15000); this.worker.postMessage({ id, kind, frame, now, aspect }, frame ? [frame] : []); }); }
   update(video, now, map) {
     this.expire(now); if (!this.hand || this.busy || video.readyState < 2 || video.currentTime === this.lastTime) return;
-    this.lastTime = video.currentTime; const A = video.videoWidth / video.videoHeight || 1.78;
+    this.lastTime = video.currentTime; const A = this.aspect = video.videoWidth / video.videoHeight || 1.78;
     if (this.engine) { this.engine.eyesLive = this.eyesLive; this.take(this.engine.track(video, now, A), performance.now(), map); return; }
     if (!this.worker) return; this.busy = true; const w = Math.min(960, video.videoWidth);
     createImageBitmap(video, { resizeWidth: w, resizeHeight: Math.round(w / A), resizeQuality: 'low' }).then(f => this.ask('track', f, now, A)).then(r => { this.fails = 0; this.take(r, performance.now(), map); }, e => { this.fails = (this.fails || 0) + 1; if (this.fails >= 3) return this.local(e); }).finally(() => { this.busy = false; });
@@ -44,6 +49,7 @@ export class Tracker {
     const d = now - (this.at || 0); this.at = now; if (d < 1000) this.gap = this.gap ? lerp(this.gap, d, .3) : d; this.tick++; this.assign(r.hands, r.worlds, now, map);
     if (r.mask) { this.mask = r.mask.data; this.maskW = r.mask.w; this.maskH = r.mask.h; this.maskVersion++; }
     if (r.eyes) { const k = now - this.eyeT > 500 ? 1 : .6; r.eyes.forEach((e, i) => { const o = this.eyes[i]; for (const q in e) o[q] = lerp(o[q], e[q], k); }); this.eyeT = now; }
+    const e = this.eyes, seen = this.hasEyes, A = this.aspect || 1.78, gap = Math.hypot((e[0].x - e[1].x) * A, e[0].y - e[1].y), span = this.span = seen ? Math.max(gap, (this.span || 0) * Math.exp(-Math.min(d, 1000) / 8000)) : 0; for (const s of this.slots) if (s.raw && s.last === now) { const y = [0, 5, 9, 13, 17].reduce((a, i) => a + s.raw[i][1] / 5, 0); const low = (y - (e[0].y + e[1].y) / 2) / (span || 1); s.high = span > .02 ? low < 5.5 : y < .7; s.held = span > .02 ? low < 6.8 : y < .78; }
   }
   async still(c) {
     const A = c.width / c.height; if (this.engine) return this.engine.still(c, performance.now(), A); if (!this.worker) return null;
@@ -66,7 +72,7 @@ export class Tracker {
     const fresh = now - s.last > 700 || !s.pts; if (!fresh && s.raw) { const v = Math.hypot(f.raw[9][0] - s.raw[9][0], f.raw[9][1] - s.raw[9][1]) + Math.hypot(f.raw[12][0] - s.raw[12][0], f.raw[12][1] - s.raw[12][1]); s.drift = v / Math.max(.03, (now - s.last) / 1000); } else s.drift = 0; s.raw = f.raw;
     s.pts = fresh ? f.pts : s.pts.map((p, i) => { const q = f.pts[i], d = Math.hypot(p.x - q.x, p.y - q.y), k = clamp(.35 + d * 9, 0, .95); return { x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k) }; });
     for (let i = 0; i < 4; i++) s.ext[i] = fresh ? fingerExt(f.w, i) : lerp(s.ext[i], fingerExt(f.w, i), .55);
-    const P = s.pts, c = [0, 5, 9, 13, 17];
+    const g = stance(f.w), k = fresh ? 1 : .5; s.up = lerp(s.up, g.up, k); s.flat = lerp(s.flat, g.flat, k); const P = s.pts, c = [0, 5, 9, 13, 17];
     s.palm = { x: c.reduce((a, k) => a + P[k].x, 0) / 5, y: c.reduce((a, k) => a + P[k].y, 0) / 5 };
     s.size = Math.max(Math.hypot(P[9].x - P[0].x, P[9].y - P[0].y), Math.hypot(P[5].x - P[17].x, P[5].y - P[17].y) * 1.25);
     s.tip = P[8]; const dx = P[9].x - P[0].x, dy = P[9].y - P[0].y, L = Math.hypot(dx, dy) || 1;
@@ -75,6 +81,11 @@ export class Tracker {
   }
 }
 
+export const START = {
+  open: h => h.seen && h.high && h.up > .66 && h.flat > .45 && Math.min(...h.ext) > .75,
+  point: h => POSE.point(h) && h.high && h.up > .6 && h.ext[0] > .7 && Math.max(h.ext[1], h.ext[2], h.ext[3]) < .6,
+  fold: h => h.seen && h.high && h.up > .45 && h.ext[0] < .42 && h.ext[1] < .42
+};
 export const POSE = {
   open: h => h.seen && Math.min(...h.ext) > .6,
   point: h => h.seen && h.ext[0] > .62 && h.ext[1] < .55 && (h.ext[1] + h.ext[2] + h.ext[3]) / 3 < .48,

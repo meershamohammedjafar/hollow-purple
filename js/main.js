@@ -35,8 +35,8 @@ function glyph(ext, flip) {
 }
 const OPEN = [1, 1, 1, 1, 1], POINT = [0, 1, 0, 0, 0], FOLD = [1, 0, 0, 1, 1];
 const STEPS = {
-  [STEP.BLUE]: ['Raise an open hand', 'Fingers apart, palm to the camera. Hold it there.', () => glyph(OPEN)],
-  [STEP.RED]: ['Point with your other hand', 'Index finger out, the rest folded. Hold it.', () => glyph(POINT, true)],
+  [STEP.BLUE]: ['Raise an open hand beside your head', 'Fingers up, palm to the camera. Hold it there.', () => glyph(OPEN)],
+  [STEP.RED]: ['Point with your other hand', 'Index finger up, the rest folded. Hold it beside your head.', () => glyph(POINT, true)],
   [STEP.COMBINE]: ['Bring Blue and Red together', 'Move your hands close and keep them there.', () => glyph(OPEN) + glyph(POINT, true)],
   [STEP.PREPARE]: ['Fold your index and middle fingers', 'A loose fist works too. Hold it steady.', () => glyph(FOLD)],
   [STEP.RELEASE]: ['Flick them open to fire', 'Keep them folded to build more power.', () => glyph(FOLD) + glyph(OPEN)]
@@ -47,7 +47,8 @@ function hud() {
   if (s !== lastStep) { lastStep = s; const [a, b, g] = STEPS[s]; if (app.cam) { $('do').textContent = a; $('how').textContent = b; $('pose').innerHTML = g(); } else { $('do').textContent = s === STEP.RELEASE ? 'Let go to fire' : s === 0 ? 'Press and hold anywhere, or hold the space bar' : 'Keep holding'; $('how').textContent = ['Blue draws space in.', 'Red pushes it out.', 'The two collapse into imaginary mass.', 'Steady.', 'Or keep holding for more power.'][s]; $('pose').innerHTML = ''; }
     $('hud').dataset.step = s; [...$('steps').children].forEach((li, i) => { li.className = i < Math.min(s, 3) ? 'done' : i === Math.min(s, 3) ? 'now' : ''; }); }
   $('fill').style.transform = `scaleX(${clamp(p).toFixed(3)})`; const out = s === STEP.RELEASE ? `Output ${Math.round(stage.output * 100)}%` : ''; if ($('out').textContent !== out) $('out').textContent = out;
-  $('lost').hidden = !(app.cam && s < STEP.RELEASE && !tracker.slots.some(h => h.seen) && performance.now() - app.since > 3500);
+  const now = performance.now(), idle = app.cam && p === 0 && now - app.since > 3500, none = !tracker.slots.some(h => h.seen); if (!idle || none) app.stuck = now; const tip = !app.cam || s >= STEP.RELEASE || now - app.since < 3500 ? '' : none ? 'No hands in view. Step back until your hands and shoulders fit, with light on your face.' : p === 0 && now - (app.stuck || now) > 2500 ? [`Lift your hand beside your head, palm to the camera, and hold it still.`, 'Lift one finger beside your head and hold it still.', 'Move your raised hands apart, then bring them together.', 'Open your hand, then fold your index and middle fingers.'][s] : '';
+  if ($('lost').textContent !== tip) $('lost').textContent = tip; $('lost').hidden = !tip;
 }
 
 function toStage(cam) {
