@@ -36,7 +36,7 @@ function glyph(ext, flip) {
 const OPEN = [1, 1, 1, 1, 1], POINT = [0, 1, 0, 0, 0], FOLD = [1, 0, 0, 1, 1];
 const STEPS = {
   [STEP.BLUE]: ['Raise an open hand beside your head', 'Fingers up, palm to the camera. Hold it there.', () => glyph(OPEN)],
-  [STEP.RED]: ['Point with your other hand', 'Index finger up, the rest folded. Hold it beside your head.', () => glyph(POINT, true)],
+  [STEP.RED]: ['Keep Blue up, point with your other hand', 'Index finger up, the rest folded. Hold it beside your head.', () => glyph(POINT, true)],
   [STEP.COMBINE]: ['Bring Blue and Red together', 'Move your hands close and keep them there.', () => glyph(OPEN) + glyph(POINT, true)],
   [STEP.PREPARE]: ['Fold your index and middle fingers', 'A loose fist works too. Hold it steady.', () => glyph(FOLD)],
   [STEP.RELEASE]: ['Flick them open to fire', 'Keep them folded to build more power.', () => glyph(FOLD) + glyph(OPEN)]
@@ -47,7 +47,7 @@ function hud() {
   if (s !== lastStep) { lastStep = s; const [a, b, g] = STEPS[s]; if (app.cam) { $('do').textContent = a; $('how').textContent = b; $('pose').innerHTML = g(); } else { $('do').textContent = s === STEP.RELEASE ? 'Let go to fire' : s === 0 ? 'Press and hold anywhere, or hold the space bar' : 'Keep holding'; $('how').textContent = ['Blue draws space in.', 'Red pushes it out.', 'The two collapse into imaginary mass.', 'Steady.', 'Or keep holding for more power.'][s]; $('pose').innerHTML = ''; }
     $('hud').dataset.step = s; [...$('steps').children].forEach((li, i) => { li.className = i < Math.min(s, 3) ? 'done' : i === Math.min(s, 3) ? 'now' : ''; }); }
   $('fill').style.transform = `scaleX(${clamp(p).toFixed(3)})`; const out = s === STEP.RELEASE ? `Output ${Math.round(stage.output * 100)}%` : ''; if ($('out').textContent !== out) $('out').textContent = out;
-  const now = performance.now(), idle = app.cam && p === 0 && now - app.since > 3500, none = !tracker.slots.some(h => h.seen); if (!idle || none) app.stuck = now; const tip = !app.cam || s >= STEP.RELEASE || now - app.since < 3500 ? '' : none ? 'No hands in view. Step back until your hands and shoulders fit, with light on your face.' : p === 0 && now - (app.stuck || now) > 2500 ? [`Lift your hand beside your head, palm to the camera, and hold it still.`, 'Lift one finger beside your head and hold it still.', 'Move your raised hands apart, then bring them together.', 'Open your hand, then fold your index and middle fingers.'][s] : '';
+  const now = performance.now(), idle = app.cam && p === 0 && now - app.since > 3500, none = !tracker.slots.some(h => h.seen); if (!idle || none) app.stuck = now; const tip = app.cam && !app.hold && stage.slipping ? 'Keep your hands up, or the energy fades.' : !app.cam || s >= STEP.RELEASE || now - app.since < 3500 ? '' : none ? 'No hands in view. Step back until your hands and shoulders fit, with light on your face.' : p === 0 && now - (app.stuck || now) > 2500 ? [`Lift your hand beside your head, palm to the camera, and hold it still.`, 'Lift one finger beside your head and hold it still.', 'Move your raised hands apart, then bring them together.', 'Open your hand, then fold your index and middle fingers.'][s] : '';
   if ($('lost').textContent !== tip) $('lost').textContent = tip; $('lost').hidden = !tip;
 }
 
@@ -128,12 +128,12 @@ hero.hurry = () => app.mode !== 'stage';
 const marks = () => ({ blue: tracker.slots[stage.blueHand], red: tracker.slots[stage.redHand] });
 function step(dt, now) {
   app.t += dt; const live = app.cam && app.video && app.mode === 'stage';
-  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); const st = stage.step, ph = st === STEP.BLUE ? stage.b > .35 && 'blue' : st === STEP.RED ? stage.r > .35 && 'red' : st >= STEP.PREPARE && stage.pulse > .6 && 'purple'; if (ph && now - (app.shot || 0) > 170) { app.shot = now; hero.enter(ph); hero.shoot(app.video, tracker, marks()); } if (stage.step === STEP.RELEASE && stage.h > 1.05) hero.draft(tracker); }
+  if (live) { tracker.update(app.video, now, stage.map); plate.update(app.t, tracker); const st = stage.step, ph = st === STEP.BLUE ? stage.b > .35 && stage.active && 'blue' : st === STEP.RED ? stage.r > .35 && stage.active && 'red' : st >= STEP.PREPARE && stage.pulse > .6 && 'purple'; if (ph && now - (app.shot || 0) > 170) { app.shot = now; hero.enter(ph); hero.shoot(app.video, tracker, marks()); } if (stage.step === STEP.RELEASE && stage.h > 1.05) hero.draft(tracker); }
   if (app.shots > 0 && app.video && (app.mode === 'cut' || app.mode === 'hold' || app.mode === 'end') && now - app.shot > 90) { app.shot = now; tracker.update(app.video, now, stage.map); hero.enter('purple'); hero.shoot(app.video, tracker, marks()); if (--app.shots === 0) { hero.develop('purple', tracker, hero.ready ? 4000 : 1000, () => app.mode !== 'cut' || cut.t < (hero.poses.red.ready ? CUT.merge : CUT.lunge)); app.video.pause(); } }
   if (app.mode === 'title') { if (cut.poster) cut.title(dt); }
   else if (app.mode === 'stage') {
     const sd = Math.min(dt, .05), was = stage.step; let ev = null; if (app.hold) stage.assist(sd); else if (app.cam) ev = stage.think(sd, tracker.slots); sound.charge(stage, app.cam ? stage.asp : 0);
-    if (app.cam && was < stage.step) { if (was === STEP.BLUE) hero.develop('blue', tracker).catch(() => {}); else if (was === STEP.RED) hero.develop('red', tracker).catch(() => {}); } if (app.cam) stage.draw(sd, tracker.slots, true, tracker.hasEyes ? tracker.eyes : null); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
+    if (app.cam && was > stage.step) hero.forget(); if (app.cam && was < stage.step) { if (was === STEP.BLUE) hero.develop('blue', tracker).catch(() => {}); else if (was === STEP.RED) hero.develop('red', tracker).catch(() => {}); } if (app.cam) stage.draw(sd, tracker.slots, true, tracker.hasEyes ? tracker.eyes : null); else if (cut.plates) { stage.pulse += sd; stage.t += sd; cut.output = stage.output; cut.charge(sd, stage.b, stage.r, stage.m, stage.step >= STEP.PREPARE ? stage.h : 0); }
     hud(); if (ev === 'fire') fire();
   } else if (app.mode === 'cut') { if (!cut.update(dt)) toEnd(); } else if (app.mode === 'end') cut.apply(CUT.total, dt);
 }

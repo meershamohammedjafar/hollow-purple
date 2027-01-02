@@ -34,6 +34,7 @@ export class Hero {
   pick(name) { const n = ORDER[name].find(k => this.poses[k].ready); return n ? this.poses[n] : null; }
   empty() { this.ring.forEach(r => { r.score = -1; }); }
   clear() { this.turn++; this.phase = ''; this.empty(); for (const k in this.poses) { this.poses[k].ready = false; this.poses[k].score = 0; } }
+  forget() { this.phase = ''; this.drafted = -1; this.empty(); for (const k in this.poses) this.poses[k].score = 0; }
   enter(phase) { if (phase === this.phase) return; this.phase = phase; this.empty(); }
   shoot(video, tracker, marks = {}) {
     const s = this.ring[this.i = (this.i + 1) % this.ring.length], w = video.videoWidth, h = video.videoHeight; if (!w) return; if (s.c.width !== w || s.c.height !== h) { s.c.width = w; s.c.height = h; }

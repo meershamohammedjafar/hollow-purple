@@ -47,7 +47,7 @@ export class Sound {
     if (!this.c) return; const done = s.m >= 1 ? 1 : 0, near = s.m * (1 - done), h = clamp(s.h), more = s.output - 1, x = p => asp ? p.x / asp * .8 : 0;
     this.set('blue', done ? 0 : 1.1 * Math.pow(s.b, .7) * (1 - .15 * s.r), 500 + 5500 * s.b * s.b + 9000 * near, .84 + .16 * s.b + .5 * near * near, asp ? x(s.pb) : -.35);
     this.set('red', done ? 0 : 1.05 * Math.pow(s.r, .7), 600 + 9000 * s.r * s.r + 6000 * near, .84 + .16 * s.r + .6 * near * near, asp ? x(s.pr) : .35);
-    this.set('purple', done ? 1.25 + .2 * h + .2 * more : .5 * near, done ? 3000 + 4000 * h + 9000 * more : 1200, done ? .9 + .1 * h + .32 * more : .8, done ? x(s.pp) * .6 : 0);
+    this.set('purple', done ? clamp(s.alive ?? 1) * (1.25 + .2 * h + .2 * more) : .5 * near, done ? 3000 + 4000 * h + 9000 * more : 1200, done ? .9 + .1 * h + .32 * more : .8, done ? x(s.pp) * .6 : 0);
     this.set('air', 1.3 * s.speed, 900 + 6000 * s.speed, .85 + .5 * s.speed);
   }
   shot(name, gain = 1, rate = 1) {
