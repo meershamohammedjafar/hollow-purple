@@ -15,7 +15,7 @@ export class Streaks {
     g.setAttribute('iP', this.ap); g.setAttribute('iV', this.av); g.setAttribute('iD', this.ad);
     g.instanceCount = max;
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       uniforms: { uE: { value: new THREE.Color() }, uHot: { value: new THREE.Color() }, uStretch: { value: .035 }, uGain: { value: 1 }, uClear: { value: [new THREE.Vector4(), new THREE.Vector4()] } },
       vertexShader: `attribute vec3 iP,iV; attribute vec4 iD; varying vec2 q; varying vec2 k; varying vec2 wp; uniform float uStretch;
         void main(){ q=position.xy; float a=iD.y>0.?clamp(iD.x/iD.y,0.,1.):0.; k=vec2(a,iD.w);
@@ -53,7 +53,7 @@ export class Bolts {
     g.setAttribute('position', this.a = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('s', this.b = new THREE.BufferAttribute(this.side, 2).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       uniforms: { uE: { value: new THREE.Color() }, uHot: { value: new THREE.Color() } },
       vertexShader: `attribute vec2 s; varying vec2 k; void main(){ k=s; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `varying vec2 k; uniform vec3 uE,uHot; void main(){ float e=1.-abs(k.x);

@@ -28,26 +28,24 @@ class Pose {
 export class Hero {
   constructor() {
     this.cutout = new Cutout(); this.turn = 0; this.poses = { blue: new Pose(), red: new Pose(), purple: new Pose() }; this.phase = ''; this.hurry = () => false;
-    this.ring = Array.from({ length: 11 }, () => ({ c: cv(1280, 720), score: -1 })); this.i = 0; this.small = cv(160, 90); this.sg = this.small.getContext('2d', { willReadFrequently: true });
+    this.ring = [];
   }
   get ready() { const p = this.poses; return p.blue.ready || p.red.ready || p.purple.ready; }
   pick(name) { const n = ORDER[name].find(k => this.poses[k].ready); return n ? this.poses[n] : null; }
-  empty() { this.ring.forEach(r => { r.score = -1; }); }
+  empty() { this.ring.forEach(r => r.frame.close?.()); this.ring = []; }
   clear() { this.turn++; this.phase = ''; this.empty(); for (const k in this.poses) { this.poses[k].ready = false; this.poses[k].score = 0; } }
   forget() { this.phase = ''; this.drafted = -1; this.empty(); for (const k in this.poses) this.poses[k].score = 0; }
   enter(phase) { if (phase === this.phase) return; this.phase = phase; this.empty(); }
-  shoot(video, tracker, marks = {}) {
-    const s = this.ring[this.i = (this.i + 1) % this.ring.length], w = video.videoWidth, h = video.videoHeight; if (!w) return; if (s.c.width !== w || s.c.height !== h) { s.c.width = w; s.c.height = h; }
-    s.c.getContext('2d').drawImage(video, 0, 0, w, h); this.sg.drawImage(s.c, 0, 0, 160, 90); const d = this.sg.getImageData(0, 0, 160, 90).data; let e = 0;
-    for (let y = 8; y < 82; y++) for (let x = 24; x < 136; x++) { const i = (y * 160 + x) * 4 + 1, l = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - 640] - d[i + 640]; e += Math.min(l * l, 4000); }
-    s.eyes = tracker?.hasEyes ? tracker.eyes.map(q => ({ ...q })) : null; const hands = (tracker?.slots || []).filter(q => q.seen && q.raw); s.hands = hands.map(q => q.raw); s.open = s.eyes ? Math.min(...s.eyes.map(q => (q.lo - q.up) / (q.r * w / h + 1e-5))) : 1;
+  shoot(frame, sharp, tracker, marks = {}) {
+    const s = { frame }, w = frame.width, h = frame.height, e = sharp || 1; this.ring.push(s); if (this.ring.length > 9) this.ring.shift().frame.close?.();
+    s.eyes = tracker?.hasEyes ? tracker.gaze.map(q => ({ ...q })) : null; const hands = (tracker?.slots || []).filter(q => q.seen && q.raw); s.hands = hands.map(q => q.raw); s.open = s.eyes ? Math.min(...s.eyes.map(q => (q.lo - q.up) / (q.r * w / h + 1e-5))) : 1;
     const same = marks.red && marks.red === marks.blue, late = this.phase !== 'blue'; s.marks = { blue: marks.blue?.seen && !(same && late) ? marks.blue.raw : null, red: marks.red?.seen && !(same && !late) ? marks.red.raw : null }; const spread = hands.length ? Math.max(...hands.map(q => q.ext.reduce((a, v) => a + v, 0) / 4)) : 0;
     s.score = e * (!s.eyes ? .5 : s.open < .55 ? .4 : 1) * (hands.length ? 1 / (1 + 5 * Math.max(...hands.map(q => q.drift || 0))) : .5) * (this.phase === 'red' ? (hands.length > 1 ? 1 : .6) : this.phase === 'purple' ? .7 + .3 * spread : 1);
   }
-  draft(tracker) { if (this.drafted === this.turn || this.ring.filter(r => r.score >= 0).length < 3) return; this.drafted = this.turn; this.develop('purple', tracker).catch(() => {}); }
+  draft(tracker) { if (this.drafted === this.turn || this.ring.length < 3) return; this.drafted = this.turn; this.develop('purple', tracker).catch(() => {}); }
   async develop(name, tracker, budget = 4000, welcome = () => true) {
-    const pose = this.poses[name], best = this.ring.reduce((a, b) => b.score > a.score ? b : a); if (best.score < 0) return false; if (pose.ready && best.score < pose.score * 1.15) return true;
-    const turn = this.turn, mine = pose.ask = (pose.ask || 0) + 1, { score, marks } = best, c = cv(best.c.width, best.c.height); c.getContext('2d').drawImage(best.c, 0, 0); const held = best.hands || [], old = best.eyes, live = tracker.mask ? { data: Float32Array.from(tracker.mask, v => v / 255), w: tracker.maskW, h: tracker.maskH } : null;
+    const pose = this.poses[name], best = this.ring.reduce((a, b) => !a || b.score > a.score ? b : a, null); if (!best) return false; if (pose.ready && best.score < pose.score * 1.15) return true;
+    const turn = this.turn, mine = pose.ask = (pose.ask || 0) + 1, { score, marks } = best, c = cv(best.frame.width, best.frame.height); c.getContext('2d').drawImage(best.frame, 0, 0); const held = best.hands || [], old = best.eyes, live = tracker.mask ? { data: Float32Array.from(tracker.mask, v => v / 255), w: tracker.maskW, h: tracker.maskH } : null;
     const job = tracker.still(c).catch(() => null), look = await (live ? Promise.race([job, new Promise(r => setTimeout(r, Math.min(2200, budget + 300), null))]) : job) || {}, mask = look.mask || live; if (!mask || turn !== this.turn) return false;
     const eyes = look.eyes || old, hands = (look.hands || []).map(l => l.map(p => [p.x, p.y])), r = await this.cutout.carve(c, { mask, eyes, hands, loose: held.filter(h => !hands.some(l => Math.hypot(l[9][0] - h[9][0], l[9][1] - h[9][1]) < .15)), arms: look.arms || null, budget }, { wanted: () => turn === this.turn && pose.ask === mine, covered: () => pose.ready, hurry: () => this.hurry() }); if (!r || turn !== this.turn || (pose.ready && (!welcome() || pose.score > score))) return false;
     pose.fill(c, r, eyes, hands.length >= held.length ? hands : held, marks); pose.score = score; return true;

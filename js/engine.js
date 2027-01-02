@@ -9,7 +9,7 @@ async function fetchBytes(url, onBytes = () => {}) {
 const lite = l => l.map(p => ({ x: p.x, y: p.y, z: p.z }));
 
 export class Engine {
-  constructor() { this.tick = 0; this.ts = 0; this.eyesLive = false; this.small = canvasOf(256, 144); this.sg = this.small.getContext('2d'); this.soft = null; }
+  constructor() { this.tick = 0; this.ts = 0; this.eyesLive = false; this.small = canvasOf(256, 144); this.sg = this.small.getContext('2d'); this.soft = null; this.probe = null; }
   async load(onProgress = () => {}) {
     const total = 14.75e6 + 7.82e6 + .25e6 + 3.76e6; let got = 0; const add = n => { got += n; onProgress(Math.min(.97, got / total)); };
     this.base = new URL('../', import.meta.url).href; const base = this.base;
@@ -43,8 +43,12 @@ export class Engine {
     const eye = (c, a, b, up, lo) => ({ x: f[c].x, y: f[c].y, r: Math.hypot(f[a].x - f[b].x, (f[a].y - f[b].y) / A) / 2, up: f[up].y, lo: f[lo].y });
     return [eye(468, 469, 471, 159, 145), eye(473, 474, 476, 386, 374)];
   }
-  track(src, now, A) {
-    const out = { eyes: null, mask: null }, r = this.hand.detectForVideo(src, this.clock(now)); this.tick++;
+  sharp(src) {
+    this.probe ||= canvasOf(160, 90).getContext('2d', { willReadFrequently: true }); this.probe.drawImage(src, 0, 0, 160, 90); const d = this.probe.getImageData(0, 0, 160, 90).data; let e = 0;
+    for (let y = 8; y < 82; y++) for (let x = 24; x < 136; x++) { const i = (y * 160 + x) * 4 + 1, l = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - 640] - d[i + 640]; e += Math.min(l * l, 4000); } return e;
+  }
+  track(src, now, A, judge) {
+    const out = { eyes: null, mask: null, sharp: judge ? this.sharp(src) : 0 }, r = this.hand.detectForVideo(src, this.clock(now)); this.tick++;
     out.hands = (r.landmarks || []).map(lite); out.worlds = (r.worldLandmarks || []).map(lite);
     if (this.seg && this.tick % 2 === 0) {
       this.sg.drawImage(src, 0, 0, 256, 144);
